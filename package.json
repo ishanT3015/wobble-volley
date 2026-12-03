@@ -11,7 +11,8 @@
     "build:playgama": "node tools/build.mjs playgama",
     "build:playables": "node tools/build.mjs playables",
     "build:android": "node tools/build.mjs android",
-    "build:opengame": "node tools/build.mjs opengame"
+    "build:opengame": "node tools/build.mjs opengame",
+    "build:web": "node tools/build.mjs web"
   },
   "devDependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

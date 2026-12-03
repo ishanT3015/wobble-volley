@@ -6,6 +6,7 @@
 //   playables   -> builds/playables/index.html    (touch controls + YouTube Playables SDK)
 //   android     -> builds/android/index.html      (touch controls, for the Play Store app wrapper)
 //   opengame    -> builds/opengame/index.html     (touch controls on touch devices only; fonts inlined; drop the folder on opengame.io)
+//   web         -> builds/web/index.html          (same as opengame; served by Vercel, see vercel.json)
 // Platform code is guarded by the __PLATFORM__ constant, so each file only carries its own platform's code.
 //   node tools/build.mjs [desktop|crazygames|playgama|playables|android|all] [--dev]
 import * as esbuild from 'esbuild';
@@ -14,7 +15,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const root = path.resolve(import.meta.dirname, '..');
-export const PLATFORMS = ['desktop', 'crazygames', 'playgama', 'playables', 'android', 'opengame'];
+export const PLATFORMS = ['desktop', 'crazygames', 'playgama', 'playables', 'android', 'opengame', 'web'];
 const outFor = p => (p === 'desktop' ? path.join(root, 'Wobble Volley.html') : path.join(root, 'builds', p, 'index.html'));
 
 export async function build({ minify = true, platform = 'desktop' } = {}) {
@@ -39,7 +40,7 @@ export async function build({ minify = true, platform = 'desktop' } = {}) {
     .replace('<!--STYLES-->', () => `<style>\n${css}\n</style>`)
     .replace('<!--SCRIPT-->', () => `<script type="module">\n${js}\n</script>`);
   // Playgama allows no outside requests except the Bridge itself, so the fonts ship inside the file.
-  if (platform === 'playgama' || platform === 'opengame') html = html.replace(/^.*fonts\.(googleapis|gstatic)\.com.*\n/gm, '').replace('<style>', () => `<style>\n${inlineFonts()}`);
+  if (platform === 'playgama' || platform === 'opengame' || platform === 'web') html = html.replace(/^.*fonts\.(googleapis|gstatic)\.com.*\n/gm, '').replace('<style>', () => `<style>\n${inlineFonts()}`);
   const outFile = outFor(platform);
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, html);
