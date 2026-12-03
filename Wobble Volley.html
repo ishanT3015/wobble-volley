@@ -61326,11 +61326,11 @@ var Character = class {
       NC.RigidBodyDesc.dynamic().setTranslation(0, CHAR.centerHeight, 0).lockRotations().setCcdEnabled(true).setCanSleep(false).setAngularDamping(1.4)
     );
     this.capsule = world.createCollider(
-      NC.ColliderDesc.capsule(CHAR.capsuleHalf, CHAR.capsuleRadius).setMass(1.6 * def.mass).setFriction(0).setRestitution(0.05).setCollisionGroups(CHAR_GROUPS),
+      NC.ColliderDesc.capsule(CHAR.capsuleHalf, CHAR.capsuleRadius).setMass(1.6 * def.mass).setFriction(0).setFrictionCombineRule(NC.CoefficientCombineRule.Min).setRestitution(0.05).setCollisionGroups(CHAR_GROUPS),
       rb
     );
     this.headCol = world.createCollider(
-      NC.ColliderDesc.ball(CHAR.headRadius).setTranslation(0, CHAR.headOffset, 0).setMass(0.35 * def.mass).setFriction(0).setRestitution(0.1).setCollisionGroups(CHAR_GROUPS),
+      NC.ColliderDesc.ball(CHAR.headRadius).setTranslation(0, CHAR.headOffset, 0).setMass(0.35 * def.mass).setFriction(0).setFrictionCombineRule(NC.CoefficientCombineRule.Min).setRestitution(0.1).setCollisionGroups(CHAR_GROUPS),
       rb
     );
     this.center = new Vector3(0, CHAR.centerHeight, 0);
@@ -61546,7 +61546,7 @@ var Character = class {
     let skid = false;
     if (icy) {
       const reversing = want > 0.1 && hs > 1 && (v2.x * tx + v2.z * tz) / (hs * want) < 0.2;
-      accel = want <= 0.1 ? 1.2 : reversing ? 6 : 18;
+      accel = want <= 0.1 ? 0.8 : reversing ? 4.5 : 18;
       skid = hs > 3 && (want <= 0.1 || reversing);
     } else if (this.grounded && hs > 4.2 && !this.move) {
       if (want > 0.1 && (v2.x * tx + v2.z * tz) / (hs * want) < -0.2) {
@@ -61821,7 +61821,7 @@ var Character = class {
     this.ragTime = time;
     this.pounding = false;
     this.rb.lockRotations(false, true);
-    this.capsule.setFriction(0.8);
+    this.capsule.setFriction(this.game.chaos?.active === "SLIPPERY SAND" ? 0.05 : 0.8);
     this.capsule.setRestitution(0.3);
     const v2 = this.rb.linvel();
     this.rb.setLinvel({ x: v2.x + impulse.x, y: v2.y + impulse.y, z: v2.z + impulse.z }, true);

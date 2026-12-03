@@ -46,10 +46,12 @@ export class Character {
         .setCcdEnabled(true).setCanSleep(false).setAngularDamping(1.4));
     this.capsule = world.createCollider(
       RAPIER.ColliderDesc.capsule(CHAR.capsuleHalf, CHAR.capsuleRadius).setMass(1.6 * def.mass)
-        .setFriction(0).setRestitution(0.05).setCollisionGroups(CHAR_GROUPS), rb);
+        .setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)   // our movement code owns grip, not the sand's friction
+        .setRestitution(0.05).setCollisionGroups(CHAR_GROUPS), rb);
     this.headCol = world.createCollider(
       RAPIER.ColliderDesc.ball(CHAR.headRadius).setTranslation(0, CHAR.headOffset, 0).setMass(0.35 * def.mass)
-        .setFriction(0).setRestitution(0.1).setCollisionGroups(CHAR_GROUPS), rb);
+        .setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+        .setRestitution(0.1).setCollisionGroups(CHAR_GROUPS), rb);
 
     this.center = new THREE.Vector3(0, CHAR.centerHeight, 0);
     this.prevCenter = this.center.clone();
@@ -242,7 +244,7 @@ export class Character {
       // Soap on the sand: pushing off is quick (and you go faster than usual), but turning carves wide,
       // reversing barely bites and letting go just glides on and on.
       const reversing = want > 0.1 && hs > 1 && (v.x * tx + v.z * tz) / (hs * want) < 0.2;
-      accel = want <= 0.1 ? 1.2 : reversing ? 6 : 18;
+      accel = want <= 0.1 ? 0.8 : reversing ? 4.5 : 18;
       skid = hs > 3 && (want <= 0.1 || reversing);
     } else if (this.grounded && hs > 4.2 && !this.move) {
       if (want > 0.1 && (v.x * tx + v.z * tz) / (hs * want) < -0.2) { accel = Math.min(accel, 28); skid = true; }
@@ -517,7 +519,7 @@ export class Character {
     this.ragTime = time;
     this.pounding = false;
     this.rb.lockRotations(false, true);
-    this.capsule.setFriction(0.8);
+    this.capsule.setFriction(this.game.chaos?.active === 'SLIPPERY SAND' ? 0.05 : 0.8);   // on soap, wipeouts slide
     this.capsule.setRestitution(0.3);
     const v = this.rb.linvel();
     this.rb.setLinvel({ x: v.x + impulse.x, y: v.y + impulse.y, z: v.z + impulse.z }, true);
