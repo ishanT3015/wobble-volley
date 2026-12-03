@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { COURT, GRAVITY, GROUP, groups } from './config.js';
-import { islandGround } from '../world/shore.js';
+import { islandGround, ISLAND } from '../world/shore.js';
 
 export { RAPIER };
 
@@ -56,20 +56,32 @@ export class Physics {
       netBody);
     this.net = netBody;
     // Posts are solid for everyone.
-    for (const z of [-COURT.netHalfWidth - 0.15, COURT.netHalfWidth + 0.15]) {
-      this.fixedBox(0, 2, z, 0.14, 2, 0.14, GROUP.STATIC, 0xffff, { restitution: 0.5 });
-    }
+    this.posts = [-1, 1].map(s => this.fixedBox(0, 2, s * (COURT.netHalfWidth + 0.15), 0.14, 2, 0.14, GROUP.STATIC, 0xffff, { restitution: 0.5 }).body);
     // Invisible wall keeps characters on their own side of the net (but lets the ball fly).
     const wallBody = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 10, 0));
     this.charWall = this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(0.12, 10, 30).setCollisionGroups(groups(GROUP.WALL, GROUP.CHAR)).setFriction(0),
       wallBody);
     this.wallBody = wallBody;
-    // Soft boundary so nobody wanders into the sea.
-    const bx = COURT.roamX, bz = COURT.roamZ;
+    // Open roam: no walls round the court. Characters are kept out of deep water by the sea itself
+    // (see Character.wading); this far-out box, well past the surf, only stops props drifting off forever.
+    const bx = ISLAND.rx * 1.2, bz = ISLAND.rz * 1.2;
     for (const [x, z, hx, hz] of [[0, bz + 0.5, bx + 1, 0.5], [0, -bz - 0.5, bx + 1, 0.5], [bx + 0.5, 0, 0.5, bz + 1], [-bx - 0.5, 0, 0.5, bz + 1]]) {
       this.fixedBox(x, 5, z, hx, 5, hz, GROUP.WALL, GROUP.CHAR | GROUP.PROP, { friction: 0, restitution: 0 });
     }
+  }
+
+  // Resize the net and move its posts to match COURT (3v3 plays on a bigger court).
+  setCourt() {
+    const pos = this.net.translation();
+    this.world.removeCollider(this.netCollider, false);
+    this.netCollider = this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(0.06, COURT.netTop / 2, COURT.netHalfWidth)
+        .setCollisionGroups(groups(GROUP.NET, GROUP.BALL | GROUP.CHAR))
+        .setRestitution(0.2).setFriction(0.9),
+      this.net);
+    this.net.setTranslation(pos, true);
+    this.posts.forEach((b, i) => b.setTranslation({ x: 0, y: 2, z: (i ? 1 : -1) * (COURT.netHalfWidth + 0.15) }, true));
   }
 
   setNetPose(x, y) {

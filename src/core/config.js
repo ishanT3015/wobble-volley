@@ -6,8 +6,11 @@ export const COURT = {
   netTop: 2.95,
   netBottom: 1.55,
   netHalfWidth: 5.7,
-  roamX: 11,          // characters may run this far out to chase balls
-  roamZ: 8,
+};
+// 3v3 (Big Splash) plays on a bigger court. Copied into COURT when a match starts.
+export const COURT_SIZES = {
+  2: { halfLength: 8, halfWidth: 5, netHalfWidth: 5.7 },
+  3: { halfLength: 9, halfWidth: 6, netHalfWidth: 6.7 },
 };
 
 export const GRAVITY = -20;

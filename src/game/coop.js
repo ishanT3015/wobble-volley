@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RAPIER } from '../core/physics.js';
 import { CHAR, GROUP, groups, COURT, MATCH } from '../core/config.js';
+import { islandR, ROAM_R } from '../world/shore.js';
 import { clamp, rand, pick, flatDist } from '../core/math.js';
 import { predict } from './shots.js';
 
@@ -259,7 +260,7 @@ export class Coop {
     for (let T = 0.12; T <= 1.2 && !plan; T += 0.02) {
       g.predictBall(ball, T, p);
       if ((p.x - netX) * side < 0.9 || p.y < 0.55) continue;
-      if (Math.abs(p.x) > COURT.roamX - 0.4 || Math.abs(p.z) > COURT.roamZ - 0.4) continue;
+      if (islandR(p.x, p.z) > ROAM_R - 0.02) continue;
       target.set(p.x + side * 0.4, Math.max(CHAR.centerHeight, p.y - 0.45), p.z);
       if (target.distanceTo(ch.center) / T <= 36) plan = { T, ballAt: p.clone(), target: target.clone() };
     }

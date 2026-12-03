@@ -7,6 +7,7 @@ import { clamp, lerp, dampAngle, wrapAngle, rand, chance } from '../core/math.js
 import { Rig } from './rig.js';
 import { MOVES, chooseMove, tauntPose } from './moves.js';
 import { specialFor, spinAngle } from './specials.js';
+import { ISLAND, ROAM_R, islandR, islandGround, waterSurface } from '../world/shore.js';
 
 const CHAR_GROUPS = groups(GROUP.CHAR, GROUP.STATIC | GROUP.CHAR | GROUP.WALL | GROUP.NET | GROUP.PROP);
 const HELD_GROUPS = groups(GROUP.HELD, 0);
@@ -178,7 +179,42 @@ export class Character {
       case 'held': break;
       case 'launched': this.stepLaunched(dt, intent); break;
     }
+    this.wading(dt);
     this.animate(dt, intent);
+  }
+
+  // Open roam: the surf. Water slows you down and splashes as you run through it; past about knee-deep
+  // the sea pushes you back toward the beach, so nobody gets lost at sea.
+  wading(dt) {
+    const x = this.center.x, z = this.center.z;
+    const r = islandR(x, z);
+    this.splashT = Math.max(0, (this.splashT || 0) - dt);
+    if (r < 0.86 || this.state === 'held') { this.depth = 0; this.wet = false; return; }
+    const g = this.game;
+    const ground = islandGround(x, z), surf = waterSurface(x, z);
+    this.depth = Math.max(0, surf - ground);
+    const wet = this.depth > 0.06;
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    const at = _v.set(x, surf + 0.05, z);
+    if (wet && !this.wet && (hs > 2.5 || this.vel.y < -3)) { g.fx.wade(at, 8, 1.3); this.splashT = 0.15; }
+    else if (wet && hs > 2 && this.feetY < surf + 0.15 && this.splashT <= 0) {
+      this.splashT = 0.13;
+      g.fx.wade(at, this.state === 'dive' || this.ragdoll ? 5 : 2, clamp(hs / 6, 0.6, 1.4));
+    }
+    this.wet = wet;
+    const over = r - ROAM_R;
+    if (over > 0) {
+      // Outward normal of the island ellipse; bleed off outward speed and drift back to shore.
+      let nx = x / (ISLAND.rx * ISLAND.rx), nz = z / (ISLAND.rz * ISLAND.rz);
+      const l = Math.hypot(nx, nz); nx /= l; nz /= l;
+      const v = this.rb.linvel();
+      const out = v.x * nx + v.z * nz;
+      const want = -Math.min(5, over * 60);
+      if (out > want) {
+        const d = (out - want) * Math.min(1, over * 12);
+        this.rb.setLinvel({ x: v.x - nx * d, y: v.y, z: v.z - nz * d }, true);
+      }
+    }
   }
 
   stepNormal(dt, intent) {
@@ -186,7 +222,8 @@ export class Character {
     const slippery = g.chaos?.active === 'SLIPPERY SAND';
     const speedBoost = this.carrying ? 0.72 : 1;
     const moveFactor = (this.move ? this.move.def.moveFactor : 1) * (this.special ? this.special.def.moveFactor ?? 1 : 1);
-    const speed = CHAR.runSpeed * this.stats.speed * speedBoost * moveFactor * (this.taunt > 0 ? 0.4 : 1);
+    const wade = 1 - 0.4 * clamp((this.depth || 0) / 0.6, 0, 1);   // the surf drags at your legs
+    const speed = CHAR.runSpeed * this.stats.speed * speedBoost * moveFactor * wade * (this.taunt > 0 ? 0.4 : 1);
     if (intent.special && !this.carrying) this.useSpecial(intent);
     const blocked = this.special?.def.blocksMove;
     const v = this.rb.linvel();
@@ -552,12 +589,14 @@ export class Character {
       this.spinFx = { axis: 'x', total: Math.PI * 2, t: 0, dur: 0.45 };
       g.ui.callout('ROLL!', this.center, 'soft');
     }
-    if (speed > 4) { g.fx.puff(this.feetPos(), Math.round(4 + s * 8), 0.5 + s * 0.6); g.audio.thud(s); }
+    const inWater = this.depth > 0.06;
+    if (inWater && speed > 3) g.fx.splash(this.feetPos());
+    if (speed > 4) { if (!inWater) g.fx.puff(this.feetPos(), Math.round(4 + s * 8), 0.5 + s * 0.6); g.audio.thud(s); }
     if (this.pounding) {
       this.pounding = false;
       g.coop.groundPound(this);
     }
-    if (this.state === 'dive' && speed > 1) { g.fx.puff(this.feetPos(), 10, 0.9); g.audio.thud(0.8); }
+    if (this.state === 'dive' && speed > 1) { if (inWater) g.fx.splash(this.feetPos()); else g.fx.puff(this.feetPos(), 10, 0.9); g.audio.thud(0.8); }
     if (this.state === 'launched' && this.launched < 2.0 && !this.powerDash) { this.state = 'normal'; this.launched = 0; this.supernova = false; if (speed > 9 && chance(0.35)) this.knock(new THREE.Vector3(this.vel.x * 0.3, 2, this.vel.z * 0.3), 7, 0.7); }
   }
 

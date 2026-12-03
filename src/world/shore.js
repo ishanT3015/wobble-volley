@@ -8,6 +8,15 @@
 export const SEA_LEVEL = -0.32;
 // The island is an ellipse with these radii (metres); the still waterline sits at about 0.928 of them.
 export const ISLAND = { rx: 26, rz: 19 };
+// Open roam: plushies may run anywhere on the island and wade into the surf. Past this (in island radii,
+// about knee-deep) the sea gently pushes them back so nobody gets lost at sea.
+export const ROAM_R = 1.0;
+export function islandR(x, z) { return Math.hypot(x / ISLAND.rx, z / ISLAND.rz); }
+export function clampToIsland(v, r = ROAM_R) {
+  const k = islandR(v.x, v.z);
+  if (k > r) { v.x *= r / k; v.z *= r / k; }
+  return v;
+}
 
 export const shoreUniforms = {
   uShoreTime: { value: 0 },

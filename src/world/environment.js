@@ -444,11 +444,13 @@ export class Environment {
   }
 
   buildCourt() {
-    const g = this.court = new THREE.Group();
-    this.scene.add(g);
+    // Kept out of the static merge so it can be redrawn when the court size changes (3v3 is bigger).
+    const g = this.court ||= Object.assign(new THREE.Group(), { userData: { dynamic: true } });
+    if (!g.parent) this.scene.add(g);
+    for (const m of [...g.children]) { m.geometry.dispose(); g.remove(m); }
     const L = COURT.halfLength, W = COURT.halfWidth;
     // The court is just lines on the sand (no lighter rectangle under it).
-    const lineMat = toon('#fffdf6', { params: { emissive: '#fff8ec', emissiveIntensity: 0.12 } });
+    const lineMat = this.lineMat ||= toon('#fffdf6', { params: { emissive: '#fff8ec', emissiveIntensity: 0.12 } });
     const line = (x, z, w, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), lineMat); m.position.set(x, 0.015, z); m.receiveShadow = true; g.add(m); };
     line(-L, 0, 0.14, W * 2 + 0.14); line(L, 0, 0.14, W * 2 + 0.14);
     line(0, -W, L * 2, 0.14); line(0, W, L * 2, 0.14);
@@ -460,19 +462,25 @@ export class Environment {
     n.userData.dynamic = true;
     this.scene.add(n);
     const top = COURT.netTop, bottom = COURT.netBottom, hw = COURT.netHalfWidth;
-    // Driftwood posts wrapped in rope, each topped with a little lantern.
+    this.netBaseHW = hw;
+    // Driftwood posts wrapped in rope, each topped with a little lantern. Each post (and antenna) is its own
+    // group and the mesh is one stretchable span, so the net can be resized for the bigger 3v3 court.
     this.netLanterns = [];
+    this.netPosts = [];
     for (const z of [-hw - 0.15, hw + 0.15]) {
-      const post = mesh(new THREE.CylinderGeometry(0.13, 0.17, top + 0.5, 9), toon('#a98058', { rim: 0.5 }), n, 0, (top + 0.5) / 2, z);
+      const pg = new THREE.Group(); pg.position.z = z; n.add(pg); this.netPosts.push(pg);
+      const post = mesh(new THREE.CylinderGeometry(0.13, 0.17, top + 0.5, 9), toon('#a98058', { rim: 0.5 }), pg, 0, (top + 0.5) / 2, 0);
       for (let i = 0; i < 3; i++) {
-        const band = mesh(new THREE.TorusGeometry(0.16, 0.035, 6, 16), '#efdcae', n, 0, 0.5 + i * 0.9, z);
+        const band = mesh(new THREE.TorusGeometry(0.16, 0.035, 6, 16), '#efdcae', pg, 0, 0.5 + i * 0.9, 0);
         band.rotation.x = Math.PI / 2;
       }
-      mesh(new THREE.CylinderGeometry(0.42, 0.55, 0.2, 12), '#e3c08f', n, 0, 0.1, z);
-      const lantern = this.lantern(n, 0, top + 0.5, z, 0.8);
+      mesh(new THREE.CylinderGeometry(0.42, 0.55, 0.2, 12), '#e3c08f', pg, 0, 0.1, 0);
+      const lantern = this.lantern(pg, 0, top + 0.5, 0, 0.8);
       this.netLanterns.push(lantern);
       post.castShadow = true;
     }
+    const span = this.netSpan = new THREE.Group();
+    n.add(span);
     // Mesh lines.
     const verts = [];
     for (let z = -hw; z <= hw + 0.001; z += 0.3) verts.push(0, bottom, z, 0, top, z);
@@ -480,17 +488,28 @@ export class Environment {
     const ng = new THREE.BufferGeometry();
     ng.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
     this.netLines = new THREE.LineSegments(ng, new THREE.LineBasicMaterial({ color: '#4a3a30', transparent: true, opacity: 0.6 }));
-    n.add(this.netLines);
+    span.add(this.netLines);
     // A see-through panel catches light and shadow so the net reads as a surface.
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, top - bottom), new THREE.MeshBasicMaterial({ color: '#4a3a30', transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false }));
     panel.rotation.y = Math.PI / 2; panel.position.y = (top + bottom) / 2;
-    n.add(panel);
-    mesh(new THREE.BoxGeometry(0.1, 0.16, hw * 2 + 0.1), toon('#ffffff', { params: { emissive: '#ffffff', emissiveIntensity: 0.15 } }), n, 0, top, 0);
-    mesh(new THREE.BoxGeometry(0.06, 0.07, hw * 2), '#fff6e8', n, 0, bottom, 0);
+    span.add(panel);
+    mesh(new THREE.BoxGeometry(0.1, 0.16, hw * 2 + 0.1), toon('#ffffff', { params: { emissive: '#ffffff', emissiveIntensity: 0.15 } }), span, 0, top, 0);
+    mesh(new THREE.BoxGeometry(0.06, 0.07, hw * 2), '#fff6e8', span, 0, bottom, 0);
     // Antennae.
+    this.netAntennae = [];
     for (const z of [-COURT.halfWidth, COURT.halfWidth]) {
-      for (let i = 0; i < 6; i++) mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6), i % 2 ? '#ffffff' : '#e8473b', n, 0, top - 0.1 + i * 0.2, z);
+      const ag = new THREE.Group(); ag.position.z = z; n.add(ag); this.netAntennae.push(ag);
+      for (let i = 0; i < 6; i++) mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6), i % 2 ? '#ffffff' : '#e8473b', ag, 0, top - 0.1 + i * 0.2, 0);
     }
+  }
+
+  // Redraw the lines and stretch the net to the current COURT size.
+  applyCourt() {
+    this.buildCourt();
+    const hw = COURT.netHalfWidth;
+    this.netSpan.scale.z = hw / this.netBaseHW;
+    this.netPosts.forEach((p, i) => { p.position.z = (i ? 1 : -1) * (hw + 0.15); });
+    this.netAntennae.forEach((a, i) => { a.position.z = (i ? 1 : -1) * COURT.halfWidth; });
   }
 
   // A palm: one smooth curved trunk with a flared base and ringed bark segments, and a crown of feathery

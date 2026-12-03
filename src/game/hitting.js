@@ -160,7 +160,7 @@ export class Hitting {
     g.juice.shake(plan.kind === 'attack' ? 0.22 * plan.power : 0.1);
     if (plan.kind === 'attack') { ball.spiked(plan.power); g.juice.punch(0.3 * plan.power); }
     if (big) g.juice.hitstop(plan.supernova ? 0.14 : 0.07);
-    if (plan.supernova) { g.juice.slowmo(0.55, 0.3); g.juice.flash(0.55); g.audio.boom(); g.fireworks(4, 0.25); g.venue.cheer(-1, 2); }
+    if (plan.supernova) { g.juice.slowmo(0.55, 0.3); g.juice.flash(0.55); g.audio.boom(); g.fireworks(4, 0.25); g.venue.cheer(-1, 2); g.clash.offer(ball, ch.team); }
     else if (big) g.venue.ooh(0.45);
     else if (plan.slowmo) g.juice.slowmo(0.35, 0.45);
     if (ch.human) g.stats.bump(ch, 'hits');

@@ -2,6 +2,7 @@
 // block at the net, dive for lost causes, launch each other — and occasionally embarrass themselves.
 import * as THREE from 'three';
 import { COURT, CHAR, MATCH } from '../core/config.js';
+import { clampToIsland, ROAM_R } from '../world/shore.js';
 import { clamp, rand, chance, pick, flatDist } from '../core/math.js';
 import { predict, timeToHeight, spikerSpot, setterSpot } from './shots.js';
 
@@ -201,8 +202,9 @@ export class AI {
     // Stand slightly behind the ball (toward our baseline) so it arrives in front of us.
     const back = spiking ? 0.75 : 0.55;
     target.x += ch.side * back;
-    target.x = ch.side < 0 ? clamp(target.x, -COURT.roamX + 1, g.netX() - 0.65) : clamp(target.x, g.netX() + 0.65, COURT.roamX - 1);
-    target.z = clamp(target.z, -COURT.roamZ + 1, COURT.roamZ - 1);
+    // Open roam: chase it anywhere on the island, right into the surf (but not out to sea).
+    target.x = ch.side < 0 ? Math.min(target.x, g.netX() - 0.65) : Math.max(target.x, g.netX() + 0.65);
+    clampToIsland(target, ROAM_R - 0.03);
     const dx = target.x - ch.center.x, dz = target.z - ch.center.z, d = Math.hypot(dx, dz);
     const runSpeed = CHAR.runSpeed * ch.stats.speed;
     const eta = d / runSpeed;
@@ -313,7 +315,7 @@ export class AI {
         if (!ch.grounded) { intent.jumpHeld = true; if (job.ball.pos.distanceTo(ch.center) < 2.4) intent.hit = true; }
       } else {
         // Defensive shift toward the ball's side.
-        spot.z = clamp(home.z + job.ball.pos.z * 0.3, -4.5, 4.5);
+        spot.z = clamp(home.z + job.ball.pos.z * 0.3, -COURT.halfWidth + 0.5, COURT.halfWidth - 0.5);
       }
     }
     toward(spot, 0.8);

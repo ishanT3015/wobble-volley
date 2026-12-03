@@ -104,6 +104,18 @@ export class UI {
     el.querySelectorAll('i').forEach((d, i) => { d.classList.toggle('used', i < n); d.classList.toggle('last', n >= MATCH.maxTouches && i === MATCH.maxTouches - 1); });
   }
 
+  // The CLASH prompt ("press E") and the tug-of-war bar while both sides mash. p > 0 favours the defenders.
+  clash(s) {
+    const el = $('clash');
+    if (!s) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    el.dataset.phase = s.phase;
+    if (s.phase === 'mash') {
+      const sun = 0.5 + 0.5 * (s.defTeam === 0 ? s.p : -s.p);
+      $('clashFill').style.transform = `scaleX(${sun.toFixed(3)})`;
+    }
+  }
+
   rally(n) { $('rally').textContent = n >= 4 ? `${n} HIT RALLY` : ''; }
 
   setEvent(name, icon) {

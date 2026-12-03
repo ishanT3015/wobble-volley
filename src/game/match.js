@@ -6,7 +6,7 @@ import { inCourt } from './shots.js';
 
 const FORMATION = {
   2: [[4.0, -2.2], [4.4, 2.2]],
-  3: [[2.6, -2.6], [2.6, 2.6], [6.0, 0]],
+  3: [[2.8, -3.2], [2.8, 3.2], [6.6, 0]],   // 3v3 plays on the bigger 18×12 court
 };
 
 export class Match {
@@ -246,6 +246,7 @@ export class Match {
     if (this.state === 'point' || this.state === 'over') return;
     this.state = 'point';
     this.timer = MATCH.pointPause;
+    g.clash?.reset();
     g.marks?.wipe(1.1, Math.max(0.4, MATCH.pointPause - 1.4));
     if (!this.practice) this.scores[winner]++;
     this.round++;

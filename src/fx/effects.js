@@ -197,6 +197,14 @@ export class Effects {
     }
   }
 
+  // Small kicks of spray from running through the shallows (at the water surface, unlike splash()).
+  wade(pos, n = 3, power = 1) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, Math.PI * 2), sp = rand(0.5, 1.6) * power;
+      this.particle(this.soft, { pos: pos.clone(), vel: new THREE.Vector3(Math.cos(a) * sp, rand(1.5, 3.5) * power, Math.sin(a) * sp), life: rand(0.4, 0.7), size: rand(0.22, 0.45), gravity: 9, color: '#f2fbff', alpha: 0.8, frame: 0, grow: 0.6 });
+    }
+  }
+
   // Afterimage blob left behind by a dash.
   ghost(pos, color) {
     this.particle(this.soft, { pos, life: 0.28, size: 1.7, color, alpha: 0.32, frame: 0, grow: -0.3 });

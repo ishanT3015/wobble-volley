@@ -78,12 +78,14 @@ export function attackTarget(team, opponents, aim, power, rng = 0) {
 
 export function setterSpot(team, z) {
   const s = team === 0 ? -1 : 1;
-  return new THREE.Vector3(s * 1.7, 3.0, clamp(z, -3.2, 3.2));
+  const w = COURT.halfWidth - 1.8;
+  return new THREE.Vector3(s * 1.7, 3.0, clamp(z, -w, w));
 }
 
 export function spikerSpot(team, z) {
   const s = team === 0 ? -1 : 1;
-  return new THREE.Vector3(s * 2.1, 3.6, clamp(z, -3.6, 3.6));
+  const w = COURT.halfWidth - 1.4;
+  return new THREE.Vector3(s * 2.1, 3.6, clamp(z, -w, w));
 }
 
 export function inCourt(x, z, margin = 0) {

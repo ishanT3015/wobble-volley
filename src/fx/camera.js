@@ -1,6 +1,7 @@
 // Third-person camera behind and above the player's character, with the net and opponents ahead.
 import * as THREE from 'three';
 import { clamp, damp, lerp } from '../core/math.js';
+import { COURT } from '../core/config.js';
 
 export class CameraRig {
   constructor(camera) {
@@ -35,14 +36,15 @@ export class CameraRig {
       const ball = game.balls.find(b => b.alive);
       const s = humans[0]?.side ?? -1;
       // Stay behind our team's half; ease toward the action.
-      const fx = clamp(focus.x, s < 0 ? -12 : 0, s < 0 ? 0 : 12);
-      const fz = clamp(focus.z, -7, 7);
+      // Open roam: follow the player out across the sand and into the surf.
+      const fx = clamp(focus.x, s < 0 ? -17 : 0, s < 0 ? 0 : 17);
+      const fz = clamp(focus.z, -11, 11);
       const back = 10.2 + spread * 0.35;
       wantPos = new THREE.Vector3(fx + s * back, 6.6 + spread * 0.15, fz * 0.55);
       wantLook = new THREE.Vector3(fx - s * 6, 1.5, fz * 0.45);
       if (ball) {
         const by = ball.pos.y;
-        wantLook.x = lerp(wantLook.x, clamp(ball.pos.x, -9, 9), 0.18);
+        wantLook.x = lerp(wantLook.x, clamp(ball.pos.x, -COURT.halfLength - 1, COURT.halfLength + 1), 0.18);
         wantLook.z = lerp(wantLook.z, ball.pos.z, 0.25);
         wantLook.y += clamp((by - 4) * 0.22, 0, 2.2);
         wantPos.y += clamp((by - 6) * 0.18, 0, 1.6);

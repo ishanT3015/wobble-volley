@@ -1,6 +1,6 @@
 // The conductor: owns every system, runs the fixed-step simulation and the render loop.
 import * as THREE from 'three';
-import { BALL, TEAM_INFO } from '../core/config.js';
+import { BALL, TEAM_INFO, COURT, COURT_SIZES } from '../core/config.js';
 import { clamp, rand } from '../core/math.js';
 import { Input } from '../core/input.js';
 import { Environment, groundHeight } from '../world/environment.js';
@@ -20,6 +20,7 @@ import { Hitting } from './hitting.js';
 import { AI } from './ai.js';
 import { Coop } from './coop.js';
 import { Chaos } from './chaos.js';
+import { Clash } from './clash.js';
 import { predict, timeToHeight } from './shots.js';
 
 const FIXED = 1 / 60;
@@ -69,6 +70,7 @@ export class Game {
     this.ui = new UI(this);
     this.match = new Match(this);
     this.hitting = new Hitting(this);
+    this.clash = new Clash(this);
     this.ai = new AI(this);
     this.coop = new Coop(this);
     this.chaos = new Chaos(this);
@@ -167,9 +169,19 @@ export class Game {
     this.audio.setSfxScale(0);
     this.ai.setDifficulty('normal');
     this.chaos.enabled = false;
+    this.setCourt(2);
     this.buildTeams(Math.floor(Math.random() * this.roster.length), 2, 0);
     this.match.begin('2');
     this.cameraRig.mode = 'menu';
+  }
+
+  // 2v2 plays on 16×10, 3v3 on a bigger 18×12: resize the rules, the lines and the net.
+  setCourt(n) {
+    const size = COURT_SIZES[n] || COURT_SIZES[2];
+    if (size.halfLength === COURT.halfLength && size.halfWidth === COURT.halfWidth) return;
+    Object.assign(COURT, size);
+    this.env.applyCourt();
+    this.physics.setCourt();
   }
 
   startMatch() {
@@ -181,6 +193,7 @@ export class Game {
     this.paused = false;
     this.stats.reset();
     this.marks.clear();
+    this.clash.reset();
     this.input.coop = c.coop === 'on';
     this.input.enabled = true;
     this.input.clear();
@@ -188,6 +201,7 @@ export class Game {
     this.chaos.enabled = c.chaos === 'on';
     this.applyTheme(c.theme || 'sunset');
     const n = c.mode === '3' ? 3 : 2;
+    this.setCourt(n);
     this.buildTeams(c.character, n, this.input.coop ? 2 : 1);
     this.warmShaders();
     this.ui.startMatch(this.characters[0], c.mode);
@@ -323,10 +337,13 @@ export class Game {
     for (const ch of this.characters) {
       const intent = intents.get(ch);
       if (intent.grab && (ch.controllable || ch.carrying)) this.coop.grab(ch);
+      // E during an enemy Supernova (with our meter full) answers it with a CLASH instead of a Power Dash.
+      if (intent.power && ch.human && this.clash.tryAnswer(ch)) intent.power = false;
       if (intent.power) this.coop.power(ch);
       ch.preStep(dt, intent);
     }
     this.coop.update(dt, intents);
+    this.clash.step(dt, intents);
     this.chaos.step(dt);
     if (this.match.state === 'rally') {
       this.coop.aiTeamMove(1);
