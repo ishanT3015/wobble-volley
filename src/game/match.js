@@ -246,6 +246,7 @@ export class Match {
     if (this.state === 'point' || this.state === 'over') return;
     this.state = 'point';
     this.timer = MATCH.pointPause;
+    g.marks?.wipe(1.1, Math.max(0.4, MATCH.pointPause - 1.4));
     if (!this.practice) this.scores[winner]++;
     this.round++;
     this.servingTeam = this.practice ? 1 : winner;

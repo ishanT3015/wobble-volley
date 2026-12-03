@@ -108,7 +108,11 @@ export class SandMarks {
     this.queue.push({ type, x, z, angle, width, length, depth });
   }
 
-  clear() { this.needsClear = true; this.tracks.clear(); }
+  clear() { this.needsClear = true; this.tracks.clear(); this.wipeT = null; }
+
+  // Fresh sand for the next rally: after `delay` seconds (time to see where the winning ball landed),
+  // everything fades out over `duration`.
+  wipe(delay = 1.1, duration = 1.2) { this.wipeT = -delay; this.wipeDur = duration; }
 
   // Watch the plushies and leave prints as they go.
   track(characters, groundY) {
@@ -157,8 +161,21 @@ export class SandMarks {
     }
     this.fadeT += dt;
     r.autoClear = false;
+    const fadeMat = this.fadeScene.children[0].material;
+    if (this.wipeT != null) {
+      this.wipeT += dt;
+      if (this.wipeT > this.wipeDur) { this.wipeT = null; this.needsClear = true; }
+      else if (this.wipeT > 0 && dt > 0) {
+        const k = Math.max(1 / 255, dt / this.wipeDur);
+        fadeMat.color.setRGB(k, k, 0);
+        r.setRenderTarget(this.target);
+        r.render(this.fadeScene, this.camera);
+        drew = true;
+      }
+    }
     if (this.fadeT >= FADE_EVERY) {
       this.fadeT %= FADE_EVERY;
+      fadeMat.color.setRGB(1 / 255, 1 / 255, 0);
       r.setRenderTarget(this.target);
       r.render(this.fadeScene, this.camera);
       drew = true;
