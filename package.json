@@ -1,0 +1,21 @@
+{
+  "name": "wobble-volley",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/dev.mjs",
+    "build:all": "node tools/build.mjs all",
+    "build:crazygames": "node tools/build.mjs crazygames",
+    "build:playgama": "node tools/build.mjs playgama",
+    "build:playables": "node tools/build.mjs playables",
+    "build:android": "node tools/build.mjs android",
+    "build:opengame": "node tools/build.mjs opengame"
+  },
+  "devDependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.186.1"
+  }
+}

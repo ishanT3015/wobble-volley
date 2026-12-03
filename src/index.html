@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111013">
+<meta name="description" content="Wobble Volley: cozy, squishy 3D beach volleyball with physics, co-op launches and absolutely no dignity.">
+<title>Wobble Volley</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='20' fill='%23141316'/%3E%3Ccircle cx='20' cy='20' r='11' fill='none' stroke='%23f4efe6' stroke-width='2.4'/%3E%3Cpath d='M9.5 17c5 2 11 1.5 16-1.5M11.5 26c2.5-5 7.5-8.5 13.5-9M20 9c-2.5 5-2.5 14 1.5 21' fill='none' stroke='%23f4efe6' stroke-width='2.2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<!--STYLES-->
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" tabindex="0" aria-label="Wobble Volley 3D court"></canvas>
+
+  <!-- Loading -->
+  <div id="loading" class="loading">
+    <div class="load-glow"><i></i><i></i><i></i></div>
+    <div class="load-grain"></div>
+    <div class="load-center">
+      <div class="mark mark-lg"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M4.7 10.3c3.6 1.4 8.4 1 12.3-1.3M6.3 17c2-3.9 5.7-6.6 10.4-7M12 3.6c-2 3.9-2 10.8 1.2 16.6"/></svg></div>
+      <div class="load-title">Wobble Volley</div>
+      <div class="load-sub">Sunset Cove</div>
+    </div>
+    <div class="load-foot">
+      <div class="load-row"><span class="loading-text">Waking up the beach</span><span id="loadPct">0%</span></div>
+      <div class="load-bar"><i id="loadFill"></i></div>
+    </div>
+  </div>
+
+  <!-- Main menu -->
+  <section id="menu" class="screen menu hidden" aria-label="Main menu">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M4.7 10.3c3.6 1.4 8.4 1 12.3-1.3M6.3 17c2-3.9 5.7-6.6 10.4-7M12 3.6c-2 3.9-2 10.8 1.2 16.6"/></svg></div>
+        <div><div class="brand-name">Wobble Volley</div><div class="brand-sub">Sunset Cove</div></div>
+      </div>
+      <nav class="tabs glass" id="menuTabs" aria-label="Menu">
+        <kbd class="cap">Q</kbd>
+        <button data-tab="play" class="on">Play</button>
+        <button data-tab="controls">Controls</button>
+        <button data-tab="settings">Settings</button>
+        <kbd class="cap">E</kbd>
+      </nav>
+    </header>
+
+    <div class="menu-panel glass" id="menuPanel">
+      <!-- Play -->
+      <div class="pane" data-pane="play">
+        <div class="eyebrow">Beach volleyball · Sunset Cove</div>
+        <h1 class="headline">Bump. Set. <u>Wobble.</u></h1>
+        <p class="lede">Fluffy plush pals, real physics. Any body part counts.</p>
+
+        <div class="eyebrow small">Select mode</div>
+        <div class="modes" id="modeSeg">
+          <button class="mode on" data-v="2">
+            <span class="mode-ico"><svg viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3"/><circle cx="15.5" cy="8" r="3"/><path d="M3.5 19c.6-3 2.6-5 5-5s4.4 2 5 5M10.5 19c.6-3 2.6-5 5-5s4.4 2 5 5"/></svg></span>
+            <span class="mode-txt"><b>Beach Match</b><small>Two plush pals per side, first to 7.</small></span>
+            <span class="tags"><i>2v2</i><i>7 pts</i></span>
+          </button>
+          <button class="mode" data-v="3">
+            <span class="mode-ico"><svg viewBox="0 0 24 24"><circle cx="6" cy="9" r="2.4"/><circle cx="12" cy="7.5" r="2.6"/><circle cx="18" cy="9" r="2.4"/><path d="M2.5 18.5c.5-2.5 2-4 3.5-4s3 1.5 3.5 4M8.5 18.5c.5-2.8 1.8-4.5 3.5-4.5s3 1.7 3.5 4.5M14.5 18.5c.5-2.5 2-4 3.5-4s3 1.5 3.5 4"/></svg></span>
+            <span class="mode-txt"><b>Big Splash</b><small>Three a side. More fluff, more chaos.</small></span>
+            <span class="tags"><i>3v3</i><i>7 pts</i></span>
+          </button>
+          <button class="mode" data-v="practice">
+            <span class="mode-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9" fill="currentColor"/></svg></span>
+            <span class="mode-txt"><b>Practice</b><small>No score, all vibes. Learn the moves.</small></span>
+            <span class="tags"><i>Solo</i><i>∞</i></span>
+          </button>
+        </div>
+
+        <div class="eyebrow small">Your plush</div>
+        <div id="roster" class="roster"></div>
+
+        <div class="opts">
+          <div class="opt"><span class="opt-label">Bots</span><div class="seg" id="diffSeg"><button data-v="easy">Chill</button><button data-v="normal" class="on">Sporty</button><button data-v="hard">Pro</button></div></div>
+          <div class="opt"><span class="opt-label">Arena</span><div class="seg" id="themeSeg"><button data-v="sunset" class="on">Sunset</button><button data-v="night">Night</button></div></div>
+          <div class="opt"><span class="opt-label">Chaos</span><div class="seg" id="chaosSeg"><button data-v="on" class="on">On</button><button data-v="off">Off</button></div></div>
+          <div class="opt"><span class="opt-label">Players</span><div class="seg" id="coopSeg"><button data-v="off" class="on">Solo</button><button data-v="on">2P</button></div></div>
+        </div>
+
+        <button id="startBtn" class="cta">Hit the beach <kbd class="cap">↵</kbd></button>
+      </div>
+
+      <!-- Controls -->
+      <div class="pane hidden" data-pane="controls">
+        <div class="eyebrow">How to play</div>
+        <h1 class="headline">Six buttons. <u>Zero dignity.</u></h1>
+        <p class="lede">Land it on their side. Four touches per side, first to 7.</p>
+        <div class="ctl-list">
+          <div class="ctl"><span><kbd class="cap">W</kbd><kbd class="cap">A</kbd><kbd class="cap">S</kbd><kbd class="cap">D</kbd></span><b>Move</b></div>
+          <div class="ctl"><span><kbd class="cap wide">Space</kbd></span><b>Jump <small>· again in the air to flip</small></b></div>
+          <div class="ctl"><span><kbd class="cap wide">Click</kbd><kbd class="cap">J</kbd></span><b>Hit <small>· the right move is picked for you</small></b></div>
+          <div class="ctl"><span><kbd class="cap wide">Shift</kbd></span><b>Dive save</b></div>
+          <div class="ctl"><span><kbd class="cap wide">Right-click</kbd></span><b>Team move <small>· launch a pal at the ball</small></b></div>
+          <div class="ctl"><span><kbd class="cap">E</kbd></span><b>Power Dash <small>· rocket in, auto smash</small></b></div>
+          <div class="ctl"><span><kbd class="cap">Q</kbd></span><b>Dance <small>· strategically useless</small></b></div>
+          <div class="ctl"><span><kbd class="cap wide">Esc</kbd></span><b>Pause</b></div>
+        </div>
+        <p class="fine">Serving is one press. Full Team Spirit turns your next Power Dash into a Supernova. Gamepads work too.</p>
+      </div>
+
+      <!-- Settings -->
+      <div class="pane hidden" data-pane="settings">
+        <div class="eyebrow">Settings</div>
+        <h1 class="headline">Make it <u>yours.</u></h1>
+        <p class="lede">Changes apply right away.</p>
+        <div class="set-list">
+          <label class="set"><span>Sound</span><input id="menuVol" type="range" min="0" max="100" value="55"></label>
+          <label class="set"><span>Music</span><input id="menuMus" type="range" min="0" max="100" value="35"></label>
+          <div class="set"><span>Graphics</span><div class="seg" id="menuQualSeg"><button data-v="high" class="on">Lovely</button><button data-v="low">Speedy</button></div></div>
+        </div>
+        <p class="fine">Press <kbd class="cap">F</kbd> in a match to show the frame rate.</p>
+      </div>
+    </div>
+
+    <aside class="plush-card glass" id="charInfo" aria-live="polite"></aside>
+  </section>
+
+  <!-- HUD -->
+  <section id="hud" class="hud hidden" aria-live="polite">
+    <div class="scoreboard glass">
+      <div class="team team-sun"><span class="dot"></span><span class="team-name">Sun Club</span></div>
+      <div class="score"><span id="s0">0</span><i></i><span id="s1">0</span></div>
+      <div class="team team-tide"><span class="team-name">High Tide</span><span class="dot"></span></div>
+    </div>
+    <div id="goal" class="goal">FIRST TO 7</div>
+    <div id="event" class="event glass hidden"></div>
+    <div id="rally" class="rally"></div>
+    <div class="touches glass" id="touches" aria-label="Touches used"><i></i><i></i><i></i><i></i></div>
+    <div class="meter meter-sun" id="meter0"><div class="meter-label">Team Spirit <b id="m0v">0%</b></div><div class="meter-track"><div class="meter-fill" id="m0"></div></div><div class="meter-ready">Supernova ready · <kbd class="cap">E</kbd></div></div>
+    <div class="meter meter-tide" id="meter1"><div class="meter-label">Their spirit</div><div class="meter-track"><div class="meter-fill" id="m1"></div></div></div>
+    <div id="badge" class="badge glass"></div>
+    <div id="special" class="special"><div class="special-ring"><span id="specialIcon"></span></div><div class="special-text"><b id="specialName"></b><small id="specialKey">E</small></div></div>
+    <div id="hint" class="hint glass"></div>
+    <div class="hud-buttons">
+      <button class="icon-btn glass" id="muteBtn" aria-label="Mute">♪</button>
+      <button class="icon-btn glass" id="helpBtn" aria-label="Controls">?</button>
+      <button class="icon-btn glass" id="pauseBtn" aria-label="Pause">Ⅱ</button>
+    </div>
+    <div class="keys" id="keys">
+      <span><kbd class="cap">WASD</kbd> move</span><span><kbd class="cap">Space</kbd> jump</span><span><kbd class="cap">Click</kbd> hit</span><span><kbd class="cap">Shift</kbd> dive</span><span><kbd class="cap">R-click</kbd> team</span><span><kbd class="cap">E</kbd> power dash</span>
+    </div>
+  </section>
+
+  <div id="labels" class="labels"></div>
+  <div id="callouts" class="callouts"></div>
+  <div id="banner" class="banner"><div class="banner-title"></div><div class="banner-sub"></div></div>
+
+  <!-- Pause -->
+  <section id="pause" class="screen modal-wrap hidden" aria-label="Paused">
+    <div class="panel glass small-panel">
+      <div class="eyebrow">Paused</div>
+      <h2 class="headline sm">Catch your breath.</h2>
+      <div class="set-list">
+        <label class="set"><span>Sound</span><input id="vol" type="range" min="0" max="100" value="55"></label>
+        <label class="set"><span>Music</span><input id="mus" type="range" min="0" max="100" value="35"></label>
+        <div class="set"><span>Graphics</span><div class="seg" id="qualSeg"><button data-v="high" class="on">Lovely</button><button data-v="low">Speedy</button></div></div>
+      </div>
+      <button id="resumeBtn" class="cta">Resume <kbd class="cap wide">Esc</kbd></button>
+      <div class="row-buttons">
+        <button id="restartBtn" class="btn-glass">Restart</button>
+        <button id="quitBtn" class="btn-glass">Main menu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Help (in a match) -->
+  <section id="help" class="screen modal-wrap hidden" aria-label="How to play">
+    <div class="panel glass help-panel">
+      <div class="panel-head">
+        <div><div class="eyebrow">How to play</div><h2 class="headline sm">Any body part counts.</h2></div>
+        <button class="icon-btn glass" data-close aria-label="Close">✕</button>
+      </div>
+      <div class="ctl-list two">
+        <div class="ctl"><span><kbd class="cap">W</kbd><kbd class="cap">A</kbd><kbd class="cap">S</kbd><kbd class="cap">D</kbd></span><b>Move</b></div>
+        <div class="ctl"><span><kbd class="cap wide">Space</kbd></span><b>Jump <small>· again in the air to flip</small></b></div>
+        <div class="ctl"><span><kbd class="cap wide">Click</kbd><kbd class="cap">J</kbd></span><b>Hit <small>· picked for you; hold in the air for a power spike</small></b></div>
+        <div class="ctl"><span><kbd class="cap wide">Shift</kbd></span><b>Dive save</b></div>
+        <div class="ctl"><span><kbd class="cap wide">Right-click</kbd></span><b>Team move <small>· near a pal: launch them · far: a buddy launches you</small></b></div>
+        <div class="ctl"><span><kbd class="cap">E</kbd></span><b>Power Dash <small>· rocket in, auto smash · Supernova when Spirit is full</small></b></div>
+        <div class="ctl"><span><kbd class="cap">Q</kbd></span><b>Dance</b></div>
+        <div class="ctl"><span><kbd class="cap wide">Esc</kbd></span><b>Pause</b></div>
+      </div>
+      <p class="fine">Four touches per side, first to 7. Couch co-op: Player 2 uses Arrows · Enter · / · . · , · ; or a gamepad. Chaos events every 3 points.</p>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <section id="results" class="screen modal-wrap hidden" aria-label="Results">
+    <div class="panel glass results-panel">
+      <div class="res-head">
+        <div class="res-portrait"><img id="resImg" alt=""></div>
+        <div>
+          <div class="eyebrow" id="resKicker">Full time</div>
+          <h2 class="headline sm" id="resTitle">What a beautiful mess.</h2>
+          <p id="resSub" class="res-sub"></p>
+        </div>
+      </div>
+      <div class="res-score">
+        <div class="rs rs-sun"><span>Sun Club</span><b id="resS0">0</b></div>
+        <i></i>
+        <div class="rs rs-tide"><b id="resS1">0</b><span>High Tide</span></div>
+      </div>
+      <div id="awards" class="awards"></div>
+      <div class="res-buttons">
+        <button id="againBtn" class="cta">Rematch <kbd class="cap">↵</kbd></button>
+        <button id="menuBtn" class="btn-glass">Change plush</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="error" class="error hidden"><div class="panel glass"><h2 class="headline sm">The beach couldn't load.</h2><p id="errorText"></p><button class="cta" onclick="location.reload()">Try again</button></div></div>
+  <div id="flash" class="flash"></div>
+</main>
+<script>
+  addEventListener('error', e => { const el = document.getElementById('error'); if (el && document.getElementById('loading') && !document.body.dataset.ready) { el.classList.remove('hidden'); document.getElementById('errorText').textContent = e.message || 'Unknown error'; } });
+</script>
+<!--SCRIPT-->
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "wobble",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/dev.mjs"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "wobble-touch",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/dev.mjs"
+      ],
+      "port": 5174,
+      "env": {
+        "PORT": "5174",
+        "PLATFORM": "android"
+      }
+    },
+    {
+      "name": "opengame-export",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/ASUS/AppData/Local/Temp/claude/267d9707a38ed682/756e2dd3-a669-4f5d-9800-dd3dfab2f198/scratchpad/serve.mjs",
+        "C:/Users/ASUS/Downloads/Wobble Volley/builds/opengame",
+        "5180"
+      ],
+      "port": 5180
+    }
+  ]
+}

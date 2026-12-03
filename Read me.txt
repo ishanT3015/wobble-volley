@@ -1,0 +1,107 @@
+WOBBLE VOLLEY  (v4 - fluffy edition)
+
+Double-click "Wobble Volley.html" to play in any modern desktop browser.
+Everything (Three.js, Rapier physics, the seven characters) is packed into that one file, so it works offline.
+(An internet connection only adds the nicer fonts.)
+
+
+HOW IT PLAYS
+Beach volleyball rules, a bit kinder: four touches per side, ball lands in their court = your point, first to 7.
+Any body part can hit the ball. Your hit button picks a move from where the ball is:
+  head height -> HEADER      chest/waist -> BUMP      above you -> SET      low -> KICK
+  behind you  -> BUTT BUMP   in the air  -> SPIKE or BICYCLE KICK         near the net in the air -> BLOCK
+Hit in the middle of the move's timing window for a PERFECT (more power, more accuracy, hit-pause).
+Touches you didn't mean (a ball off the back of your head, a flop) still count and bounce off physically.
+1st touch passes to your setter, 2nd touch sets the spiker (usually you - look for "SPIKE IT!"), 3rd goes over.
+Hold W (toward the net) while hitting on the 2nd touch to dump it straight over.
+
+
+CONTROLS (keyboard + mouse) - kept simple: six buttons
+  W A S D ......... move (W = toward the net)
+  Space ........... jump (hold for higher) - press again in the air for a flip double jump
+  J / left click .. hit - the right move is picked for you. Serving is one press too.
+                    (In the air you can HOLD J for a power spike; on a serve you can tap J again on "NOW!")
+  Shift ........... dive save
+  Right click ..... TEAM MOVE: near a teammate, grab them - they get launched at the ball by themselves
+                    (right click again: launch now). Far away: call a buddy over to launch you.
+  E ............... POWER DASH: rocket to the ball on your side and smash it over - the hit is automatic.
+                    Recharges in 6 seconds (ring by your portrait). Full Team Spirit = a SUPERNOVA fireball.
+  Q ............... dance (strategically useless)
+  Esc ............. pause        F ... show / hide the frame rate
+
+Two teammates bumping the ball at once = DOUBLE BUMP.
+Team Spirit fills with passes, perfect hits and launches. When it's full, your next Power Dash (E) is the
+SUPERNOVA: your hit becomes an unstoppable fireball.
+
+Gamepads work (A jump, X/RT hit, B/LT dive, Y team move, RB power move, LB dance, Start pause).
+Local co-op: pick "2 players" in setup. Player 2 uses Arrows / Enter (jump) / Slash (hit) / Period (dive) /
+Comma (team move) / Semicolon (power move), or a gamepad.
+
+Character signature specials are switched off to keep the controls easy (the characters still differ in
+speed, jump, reach and power). They can come back by setting MATCH.specials = true in src/core/config.js.
+
+CHAOS
+Every 3 points one rally gets weird: Low Gravity, Giant Ball, Slippery Sand, Sea Breeze, Double Ball, Swaying Net,
+Coconut Storm, Seagull Heist (a gull steals the ball and drops it somewhere), Bouncy Sand.
+(You can switch chaos off in the setup screen.)
+
+
+THE COVE
+A small, calm island: open sand, a handful of palms, clear water all around. Golden-hour Sunset or a starry
+Night (pick in the setup screen). Beyond the net a little wooden dock with two lanterns and a rowboat reaches into
+the sea under one string of warm lights. No crowd and no clutter; the lanterns and fireflies glow up on points.
+
+The water is one shared shoreline model (src/world/shore.js) used by both the sea and the sand:
+  - depth comes from the island's own height field, so the shallows are see-through over the sand and the
+    sea deepens from turquoise to blue; the sea floor is tinted by depth and lit by moving caustics
+  - waves slow down and shorten as the water gets shallow, line up with the shore, grow, and break into foam
+  - after breaking, a thin sheet of water runs up the beach (swash) and drains back (backwash)
+  - the sand stays wet where the waves actually reached and dries over a few seconds, with a little foam left
+  - fine ripples and foam come from two small seamless textures made at load (ripple normals, bubbly foam),
+    so the sea has a glittering sun path and lacy whitewater for very little cost
+  - the physics ground is shaped like the island, so a ball that goes into the sea floats: it bobs on the
+    same waves you see, gets pushed around by them and can wash back up the beach
+All of it is computed in the shaders (no extra render passes). Measured cost: about 5% of a frame for the
+water and nothing measurable for the wet sand.
+
+CHARACTERS (v4 look: seamless plush bodies, real fur, bright colours)
+  Pip (blazing orange fox) all-rounder       Mochi (snow & violet panda) heavy hitter
+  Skip (neon lime frog) high flyer           Miso (violet raccoon) quick
+  Nori (chubby cobalt penguin) belly slider  Reef (aqua shark) spike specialist
+  Sprig (bubblegum axolotl, violet gills) long reach
+Each body is one seamless soft plush shape: the torso from the original model with chunky arms ending in
+round mitten paws and cozy plush feet, all blended into it (no stuck-on limbs). Arms and legs bend through
+skinning, so shoulders and hips stretch like fabric; bellies and bibs are part of the fur, not stickers.
+Nori is fully redesigned: a chubby pear-shaped penguin with a feather tuft, flat tapered flippers and a team
+scarf. Reef has a proper tail into its tail fin, and wristbands that stay on its flippers.
+Everyone is covered in real-time fur: long fluffy fur on Pip and Miso, extra-fluffy cloud fur on Mochi,
+soft down on Nori, short plush velvet on Skip, Reef and Sprig. The fur sags with gravity, swings when they
+run, jump and tumble, and thins out around eyes and clothes. The menu portraits are rendered from the
+furry models when the game loads. Fur detail drops for characters far from the camera, "Low" quality
+draws half the fur layers. If the frame rate dips the game steps its quality down by itself (2x anti-aliasing,
+then a little lower resolution, then lighter fur, then no glow) and slowly back up when there is headroom.
+Tip for laptops: run the browser on the dedicated GPU (Windows Settings > System > Display > Graphics).
+Each one has its own soft-body feel: a physics core moves first and the plush shell follows through springs -
+upper body bend, head bobble, belly and cheek jiggle, floppy ears, lagging tails and flippers, squash and stretch,
+a waddle when running, flailing limbs in the air, and a full ragdoll tumble when knocked over.
+
+
+FOR DEVELOPERS
+The game is now real source code in src/ (modules) and builds into the single HTML file.
+  npm install
+  npm run build     -> writes "Wobble Volley.html" (minified)
+  npm run dev       -> rebuilds on save and serves http://localhost:5173
+Map of the code:
+  src/core       config (all tuning numbers), input, physics, math/springs
+  src/render     renderer + bloom/grade, soft toon materials, soft-body vertex shader, shell fur, portraits
+  src/entities/looks.js   every character's colours, fur style and body proportions (tweak them here)
+  src/entities/plush.js   builds the seamless plush bodies at load (distance field + surface nets + skin weights)
+  src/world      the beach + themes, shore (shared water/wave/wet-sand model), venue (dock, rowboat, fireflies),
+                 playground (inflatables, coconuts, footprints)
+  src/entities   characters (physics + states + moves + specials), the visual rig, the ball, model loading
+  src/game       rules, contact hitting, AI, co-op moves, chaos events, the main loop
+  src/fx         particles, camera, screen shake / hit-pause / slow-mo
+  src/ui, src/audio
+The models and portraits live in assets/ (extracted byte-for-byte from the v1 file by tools/extract-assets.mjs).
+The original single-file version is kept in legacy/.
+Blender sources: "Wobble Cast - 7 Characters.blend" (all seven), "Wobble Mascot.blend" (earlier fox only).

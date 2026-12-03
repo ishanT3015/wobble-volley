@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# build output (regenerate with npm run build:*)
+builds/
+*.zip
+
+# raw footage / capture scratch (too big for git)
+*.mp4
+*.mov
+*.webm
+.video/
+.shots/
+
+# local settings
+.claude/settings.local.json
+.env*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.blend1

@@ -1,0 +1,33 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; overflow: hidden; background: #000; }
+  .stage { position: relative; width: 100vw; height: 100vh; background-size: cover; background-position: center; }
+  .title { position: absolute; font-family: 'Fredoka', sans-serif; font-weight: 700; line-height: .86; text-align: center; letter-spacing: -.01em; }
+  .title .w { display: block; }
+  .title span { display: inline-block; color: #fff8ec; -webkit-text-stroke: .16em #1d2350; paint-order: stroke fill;
+    filter: drop-shadow(0 .07em 0 #1d2350) drop-shadow(0 .12em .18em rgba(20, 16, 50, .45)); }
+  .shade { position: absolute; left: 0; right: 0; pointer-events: none; }
+</style></head>
+<body>
+<div class="stage" id="s"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const s = document.getElementById('s');
+  s.style.backgroundImage = `url("${q.get('img')}")`;
+  if (q.get('pos')) s.style.backgroundPosition = q.get('pos');
+  // A soft wobble: each letter tilts and bobs a little, alternating.
+  const letters = (t, color = '') => [...t].map((c, i) =>
+    `<span style="${color}transform: rotate(${(i % 2 ? 1 : -1) * (2 + (i * 37 % 3))}deg) translateY(${(i % 2 ? -1 : 1) * .03}em)">${c}</span>`).join('');
+  const orange = 'color: #ffb03b; ';
+  const t = document.createElement('div');
+  t.className = 'title';
+  t.innerHTML = q.get('lines') === '1'
+    ? `<span class="w">${letters('Wobble')}&nbsp;${letters('Volley', orange)}</span>`
+    : `<span class="w">${letters('Wobble')}</span><span class="w">${letters('Volley', orange)}</span>`;
+  Object.assign(t.style, JSON.parse(q.get('css')));
+  if (q.get('shade')) { const d = document.createElement('div'); d.className = 'shade'; Object.assign(d.style, JSON.parse(q.get('shade'))); s.appendChild(d); }
+  s.appendChild(t);
+</script>
+</body></html>
