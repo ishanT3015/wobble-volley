@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RAPIER } from '../core/physics.js';
 import { BALL, GROUP, GRAVITY, groups } from '../core/config.js';
-import { waterSurface } from '../world/shore.js';
+import { waterSurface, islandGround } from '../world/shore.js';
+import { markFigure } from '../render/paint.js';
 import { Spring, clamp } from '../core/math.js';
 import { addRim, RAMP_SOFT } from '../render/toon.js';
 
@@ -33,6 +34,7 @@ function ballTexture() {
 }
 
 let sharedTex = null;
+const _dir = new THREE.Vector3();
 const TRAIL = 16;
 
 export class Ball {
@@ -70,7 +72,9 @@ export class Ball {
     this.squashG.add(this.spinG);
     const mat = new THREE.MeshToonMaterial({ map: sharedTex, gradientMap: RAMP_SOFT, emissive: new THREE.Color('#ff6a1a'), emissiveIntensity: 0 });
     addRim(mat, 0.8);
+    markFigure(mat);
     this.mat = mat;
+    this.spikeT = 0;
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(this.radius, 32, 20), mat);
     this.mesh.castShadow = true;
     this.spinG.add(this.mesh);
@@ -82,15 +86,30 @@ export class Ball {
     this.trailPts = Array.from({ length: TRAIL }, () => this.pos.clone());
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 2 * 3), 3));
-    geo.setAttribute('alpha', new THREE.BufferAttribute(new Float32Array(TRAIL * 2), 1));
+    const tr = new Float32Array(TRAIL * 2 * 2);
+    for (let i = 0; i < TRAIL; i++) { tr.set([i / (TRAIL - 1), 0], i * 4); tr.set([i / (TRAIL - 1), 1], i * 4 + 2); }
+    geo.setAttribute('tr', new THREE.BufferAttribute(tr, 2));
     const idx = [];
     for (let i = 0; i < TRAIL - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     geo.setIndex(idx);
+    // A dry-brush speed streak: a soft body with warm ink edges (so it reads on sand and sky alike), its tail
+    // breaking into bristle lines.
     this.trailMat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { uColor: { value: new THREE.Color('#fff2cc') }, uOpacity: { value: 0 } },
-      vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform vec3 uColor; uniform float uOpacity; varying float vA; void main(){ gl_FragColor = vec4(uColor * uOpacity * vA, 1.0); }',
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color('#fff6e4') }, uInk: { value: new THREE.Color('#8a4a2c') }, uOpacity: { value: 0 }, uSeed: { value: Math.random() * 50 } },
+      vertexShader: 'attribute vec2 tr; varying vec2 vT; void main(){ vT = tr; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 uColor, uInk; uniform float uOpacity, uSeed; varying vec2 vT;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main() {
+          float along = vT.x, x = abs(vT.y * 2.0 - 1.0);
+          float bristle = hash(vec2(floor(vT.y * 13.0), uSeed));
+          float edge = 1.0 - smoothstep(0.6 + 0.3 * (1.0 - along), 1.0, x);
+          float dry = step(along * 1.15 - 0.2, bristle);
+          float a = edge * dry * (1.0 - along * along) * uOpacity;
+          if (a < 0.02) discard;
+          vec3 col = mix(uColor * (0.93 + 0.07 * bristle), uInk, smoothstep(0.55, 0.95, x) * 0.55);
+          gl_FragColor = vec4(col, a * 0.9);
+        }`,
     });
     this.trail = new THREE.Mesh(geo, this.trailMat);
     this.trail.frustumCulled = false;
@@ -112,6 +131,9 @@ export class Ball {
     this.rb.setLinvel(v, true);
     this.vel.copy(v);
   }
+
+  // A spike: a moment of full streak and stretch.
+  spiked(power = 1) { this.spikeT = 0.6 * Math.min(1.4, power); }
 
   hold(pos) {
     this.held = true;
@@ -175,6 +197,14 @@ export class Ball {
     this.vel.set(v.x, v.y, v.z);
     // Bounces off the net/posts squash the ball too.
     if (Math.abs(prevVy - v.y) > 4 && this.pos.y > 0.8) this.impact(new THREE.Vector3(0, 1, 0), Math.abs(prevVy - v.y));
+    // Thumping into the sand leaves a crater (deeper and wider the harder it came down).
+    if (prevVy < -3 && v.y - prevVy > 3 && this.pos.y - this.radius - islandGround(this.pos.x, this.pos.z) < 0.3) {
+      const hard = clamp(-prevVy / 22, 0, 1);
+      const w = this.radius * 2 * (1.1 + hard * 0.7);
+      this.game.marks?.stamp(1, this.pos.x, this.pos.z, Math.random() * 6.28, w, w, 0.4 + hard * 0.6);
+      if (-prevVy > 13) { this.game.fx.puff(new THREE.Vector3(this.pos.x, this.pos.y - this.radius * 0.6, this.pos.z), 14, 1.4); this.game.juice.shake(0.15); }
+    }
+    if (this.spikeT > 0) this.spikeT = Math.max(0, this.spikeT - 1 / 60);
     if (this.fire > 0) this.fire = Math.max(0, this.fire - 1 / 60);
     if (this.hot > 0) this.hot = Math.max(0, this.hot - 1 / 60);
   }
@@ -183,34 +213,39 @@ export class Ball {
     const p = this.group.position.lerpVectors(this.prevPos, this.pos, alpha);
     this.squash.step(dt, 1);
     const s = clamp(this.squash.x, 0.6, 1.3);
-    this.squashG.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, this.squashNormal);
-    this.squashG.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
+    // Fast balls stretch along their flight once the hit's squash has settled (a smear the eye reads as speed).
+    const speed = this.vel.length();
+    const st = 1 + clamp((speed - 12) / 30, 0, 0.26) * (this.spikeT > 0 ? 1.3 : 1);
+    if (st > 1.01 && Math.abs(this.squash.x - 1) < 0.06) {
+      this.squashG.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, _dir.copy(this.vel).normalize());
+      this.squashG.scale.set(1 / Math.sqrt(st), st, 1 / Math.sqrt(st));
+    } else {
+      this.squashG.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, this.squashNormal);
+      this.squashG.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
+    }
     const r = this.rb.rotation();
     this.spinG.quaternion.copy(this.squashG.quaternion).invert().multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
     this.mat.emissiveIntensity = this.fire > 0 ? 1.4 + Math.sin(this.game.clock * 30) * 0.4 : this.hot > 0 ? 0.45 : 0;
 
     // Trail.
-    const speed = this.vel.length();
-    const want = this.fire > 0 || this.hot > 0 ? 1 : clamp((speed - 9) / 9, 0, 0.8);
+    const want = this.fire > 0 || this.hot > 0 || this.spikeT > 0 ? 1 : clamp((speed - 11) / 8, 0, 0.7);
     this.trailOpacity += (want - this.trailOpacity) * Math.min(1, dt * 10);
     this.trailMat.uniforms.uOpacity.value = this.trailOpacity;
-    this.trailMat.uniforms.uColor.value.set(this.fire > 0 ? '#ff7a2a' : this.hot > 0 ? '#ffb347' : '#fff1d0');
+    this.trailMat.uniforms.uColor.value.set(this.fire > 0 ? '#ff7a2a' : this.hot > 0 ? '#ffb347' : '#fff6e4');
     if ((this.fire > 0 || this.hot > 0) && dt > 0 && Math.random() < 0.6) this.game.fx.sparkleTrail(p.clone(), this.fire > 0 ? '#ff8a3a' : '#ffc66b');
     if (dt > 0) { this.trailPts.pop(); this.trailPts.unshift(p.clone()); }
-    const pos = this.trail.geometry.attributes.position, a = this.trail.geometry.attributes.alpha;
+    const pos = this.trail.geometry.attributes.position;
     const view = new THREE.Vector3();
     const side = new THREE.Vector3();
     for (let i = 0; i < TRAIL; i++) {
       const cur = this.trailPts[i], nxt = this.trailPts[Math.min(TRAIL - 1, i + 1)];
       view.subVectors(cur, camera.position).normalize();
       side.subVectors(cur, nxt).cross(view).normalize();
-      const w = this.radius * (1 - i / TRAIL) * (this.fire > 0 ? 1.3 : 0.85);
+      const w = this.radius * (1 - i / TRAIL * 0.6) * (this.fire > 0 ? 1.3 : this.spikeT > 0 ? 1.15 : 0.9);
       pos.setXYZ(i * 2, cur.x + side.x * w, cur.y + side.y * w, cur.z + side.z * w);
       pos.setXYZ(i * 2 + 1, cur.x - side.x * w, cur.y - side.y * w, cur.z - side.z * w);
-      const fade = 1 - i / TRAIL;
-      a.setX(i * 2, fade * fade); a.setX(i * 2 + 1, fade * fade);
     }
-    pos.needsUpdate = true; a.needsUpdate = true;
+    pos.needsUpdate = true;
     this.trail.visible = this.trailOpacity > 0.02;
   }
 

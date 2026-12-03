@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { BALL, TEAM_INFO } from '../core/config.js';
 import { clamp, rand } from '../core/math.js';
 import { Input } from '../core/input.js';
-import { Environment } from '../world/environment.js';
+import { Environment, groundHeight } from '../world/environment.js';
+import { SandMarks } from '../fx/sandmarks.js';
 import { Venue } from '../world/venue.js';
 import { Playground } from '../world/playground.js';
 import { mergeStatic } from '../render/optimize.js';
@@ -57,6 +58,7 @@ export class Game {
     renderer.paint.sunDir = this.env.skyUniforms.uSun.value;
     mergeStatic(this.scene, this.scene);
     this.fx = new Effects(this.scene);
+    this.marks = new SandMarks(renderer.renderer);
     this.fx.onBurst = () => this.audio.firework();
     this.playground = new Playground(this);
     this.applyTheme('sunset');
@@ -178,6 +180,7 @@ export class Game {
     this.mode = 'play';
     this.paused = false;
     this.stats.reset();
+    this.marks.clear();
     this.input.coop = c.coop === 'on';
     this.input.enabled = true;
     this.input.clear();
@@ -367,6 +370,8 @@ export class Game {
     this.venue.update(realDt, this.time, this, this.fx);
     this.playground.update(dt, alpha, this.time);
     this.fx.update(dt);
+    if (dt > 0) this.marks.track(this.characters, groundHeight);
+    this.marks.update(dt);
     this.chaos.visuals(dt);
     this.cameraRig.update(realDt, this, this.juice);
     this.renderer.grade.uniforms.uFlash.value = this.juice.flashV;

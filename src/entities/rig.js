@@ -5,6 +5,7 @@ import { CHAR, LOOK } from '../core/config.js';
 import { Spring, Spring3, clamp } from '../core/math.js';
 import { toonFromStandard, addRim, RAMP_CEL } from '../render/toon.js';
 import { createSoftState, bindSoft, softDepthMaterials } from '../render/softbody.js';
+import { markFigure } from '../render/paint.js';
 import { computeFurMasks, growFur, furQualityStep } from '../render/fur.js';
 import { LOOKS, FUR_STYLES, FUR_MATERIALS, FUR_EXTRA, FUR_SKIP, baseName } from './looks.js';
 
@@ -97,6 +98,7 @@ export class Rig {
       const plush = o.name === 'PlushBody';
       const perMesh = { uToRig: { value: new THREE.Matrix4() }, uFromRig: { value: new THREE.Matrix4() }, skin: plush };
       bindSoft(mat, this.soft, perMesh, true);
+      markFigure(mat);
       o.material = mat;
       const { depth, distance } = softDepthMaterials(this.soft, perMesh);
       o.customDepthMaterial = depth;

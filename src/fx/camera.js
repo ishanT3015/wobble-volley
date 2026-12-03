@@ -68,6 +68,7 @@ export class CameraRig {
     cam.position.x += o.x * 0.4; cam.position.y += o.y; cam.position.z += o.x;
     cam.lookAt(this.look);
     cam.rotateZ(o.roll);
-    if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
+    const fov = this.fov - juice.punchV * 7;
+    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
 }

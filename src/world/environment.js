@@ -6,6 +6,7 @@ import { clamp, rand, pick } from '../core/math.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SHORE_GLSL, SEA_LEVEL, ISLAND, shoreUniforms, updateShore, islandGround } from './shore.js';
 import { rippleNormalTexture, foamTexture, sandDetailTexture } from './waterTex.js';
+import { MARKS_UNIFORMS, SAND_MARKS_GLSL } from '../fx/sandmarks.js';
 
 export const SUN_DIR = new THREE.Vector3(1, 0.14, -0.62).normalize();
 
@@ -373,12 +374,13 @@ export class Environment {
     // with sunlight caustics that move with the waves.
     this.sandUniforms = { uWaterTint: { value: new THREE.Color('#3fb7b0') }, uSheen: { value: new THREE.Color('#ffd9b8') }, uSandSun: { value: this.skyUniforms.uSun.value } };
     mat.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms, shoreUniforms, this.sandUniforms);
+      Object.assign(shader.uniforms, shoreUniforms, this.sandUniforms, MARKS_UNIFORMS);
       shader.vertexShader = 'varying vec3 vSandWorld;\n' + shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n vSandWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = SHORE_GLSL + `
         varying vec3 vSandWorld;
         uniform vec3 uWaterTint, uSheen, uSandSun;
+        ${SAND_MARKS_GLSL}
         float sandCaustic(vec2 p, float t) {
           vec2 q = p * 0.85;
           float a = sin(q.x * 1.3 + sin(q.y * 0.9 + t * 1.1) * 1.6 + t * 0.7);
@@ -419,7 +421,9 @@ export class Environment {
               }
               sandFilm = smoothstep(0.0, 0.03, under) * (1.0 - smoothstep(0.05, 0.3, under)) + sandWet * 0.5;
             }
-          }`)
+          }
+          // Footprints, dive troughs and ball craters (see fx/sandmarks.js).
+          diffuseColor.rgb = sandMarksShade(vSandWorld, diffuseColor.rgb, uSandSun);`)
         .replace('#include <opaque_fragment>', `
           {
             vec3 V = normalize(cameraPosition - vSandWorld);

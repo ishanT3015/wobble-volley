@@ -158,6 +158,7 @@ export class Hitting {
     g.audio.bonk(plan.power * (plan.perfect ? 1.3 : 1), hit.name);
     if (plan.kind === 'attack') g.audio.whoosh(plan.power);
     g.juice.shake(plan.kind === 'attack' ? 0.22 * plan.power : 0.1);
+    if (plan.kind === 'attack') { ball.spiked(plan.power); g.juice.punch(0.3 * plan.power); }
     if (big) g.juice.hitstop(plan.supernova ? 0.14 : 0.07);
     if (plan.supernova) { g.juice.slowmo(0.55, 0.3); g.juice.flash(0.55); g.audio.boom(); g.fireworks(4, 0.25); g.venue.cheer(-1, 2); }
     else if (big) g.venue.ooh(0.45);
