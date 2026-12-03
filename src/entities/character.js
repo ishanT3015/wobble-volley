@@ -228,17 +228,23 @@ export class Character {
     const speedBoost = this.carrying ? 0.72 : 1;
     const moveFactor = (this.move ? this.move.def.moveFactor : 1) * (this.special ? this.special.def.moveFactor ?? 1 : 1);
     const wade = 1 - 0.4 * clamp((this.depth || 0) / 0.6, 0, 1);   // the surf drags at your legs
-    const speed = CHAR.runSpeed * this.stats.speed * speedBoost * moveFactor * wade * (this.taunt > 0 ? 0.4 : 1);
+    const icy = slippery && this.grounded;
+    const speed = CHAR.runSpeed * this.stats.speed * speedBoost * moveFactor * wade * (icy ? 1.3 : 1) * (this.taunt > 0 ? 0.4 : 1);
     if (intent.special && !this.carrying) this.useSpecial(intent);
     const blocked = this.special?.def.blocksMove;
     const v = this.rb.linvel();
     const tx = intent.mx * speed, tz = intent.mz * speed;
     let accel = this.grounded ? (Math.hypot(tx, tz) > 0.1 ? CHAR.groundAccel : CHAR.groundDecel) : CHAR.airAccel;
-    if (slippery && this.grounded) accel *= 0.12;
     // Momentum: at full tilt, reversing skids and stopping slides a little (walking pace stays tight).
     const hs = Math.hypot(v.x, v.z), want = Math.hypot(tx, tz);
     let skid = false;
-    if (this.grounded && hs > 4.2 && !this.move) {
+    if (icy) {
+      // Soap on the sand: pushing off is quick (and you go faster than usual), but turning carves wide,
+      // reversing barely bites and letting go just glides on and on.
+      const reversing = want > 0.1 && hs > 1 && (v.x * tx + v.z * tz) / (hs * want) < 0.2;
+      accel = want <= 0.1 ? 1.2 : reversing ? 6 : 18;
+      skid = hs > 3 && (want <= 0.1 || reversing);
+    } else if (this.grounded && hs > 4.2 && !this.move) {
       if (want > 0.1 && (v.x * tx + v.z * tz) / (hs * want) < -0.2) { accel = Math.min(accel, 28); skid = true; }
       else if (want <= 0.1) { accel = Math.min(accel, 24); skid = true; }
     }

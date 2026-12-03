@@ -138,7 +138,11 @@
     <div id="hint" class="hint glass"></div>
     <div id="clash" class="clash hidden" data-phase="prompt">
       <div class="clash-prompt glass">Their Supernova! <b>CLASH</b> <kbd class="cap">E</kbd></div>
-      <div class="clash-mash"><div class="clash-label">Mash <kbd class="cap wide">Click</kbd><kbd class="cap">J</kbd></div><div class="clash-bar"><i id="clashFill"></i></div></div>
+      <div class="clash-duel">
+        <div class="clash-ring"><i class="clash-target"></i><i id="clashRing" class="clash-closing"></i><kbd class="cap">J</kbd></div>
+        <div class="clash-label">Hit as the ring closes</div>
+        <div class="clash-pips" id="clashPips"><i></i><i></i><i></i></div>
+      </div>
     </div>
     <div class="hud-buttons">
       <button class="icon-btn glass" id="muteBtn" aria-label="Mute">♪</button>

@@ -286,13 +286,24 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 .clash-prompt { position: relative; }
 .clash-prompt::after { content: ''; position: absolute; left: 18px; right: 18px; bottom: 3px; height: 3px; border-radius: 2px; background: #ffcf9e; transform-origin: left; animation: clashFuse 1s linear forwards; }
 @keyframes clashFuse { to { transform: scaleX(0); } }
-.clash-mash { display: none; justify-items: center; gap: 8px; }
-.clash[data-phase="mash"] .clash-prompt { display: none; }
-.clash[data-phase="mash"] .clash-mash { display: grid; }
+.clash-duel { display: none; justify-items: center; gap: 10px; }
+.clash[data-phase="ring"] { top: 50%; transform: translate(-50%, -50%); }
+.clash[data-phase="ring"] .clash-prompt { display: none; }
+.clash[data-phase="ring"] .clash-duel { display: grid; }
+/* Timing duel: a ring closes onto a fixed target circle; press as they meet. */
+.clash-ring { position: relative; width: 84px; height: 84px; display: grid; place-items: center; }
+.clash-target { position: absolute; inset: 0; border-radius: 50%; border: 4px solid rgba(255,255,255,.92); box-shadow: 0 0 0 2px rgba(0,0,0,.15), 0 0 24px rgba(255,207,158,.5); }
+.clash-closing { position: absolute; inset: 0; border-radius: 50%; border: 4px solid var(--sun); transform: scale(2.6); opacity: 0; will-change: transform; }
+.clash-ring .cap { min-width: 34px; height: 34px; font-size: 16px; background: var(--cream); color: var(--ink); }
+.clash[data-flash="perfect"] .clash-target { border-color: #ffe08a; box-shadow: 0 0 0 2px rgba(0,0,0,.15), 0 0 40px #ffd36b; transform: scale(1.12); }
+.clash[data-flash="good"] .clash-target { border-color: #fff; transform: scale(1.06); }
+.clash[data-flash="miss"] .clash-target { border-color: var(--tide); transform: scale(.92); }
+.clash-target { transition: transform .12s, border-color .12s; }
+.clash-pips { display: flex; gap: 8px; }
+.clash-pips i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,.25); box-shadow: 0 0 0 2px rgba(255,255,255,.8); }
+.clash-pips i.win { background: var(--sun); }
+.clash-pips i.lose { background: var(--tide); }
 .clash-label { font-size: 12px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.45); display: flex; gap: 6px; align-items: center; }
-.clash-bar { position: relative; width: min(420px, 60vw); height: 12px; border-radius: 12px; background: var(--tide); box-shadow: 0 0 0 2px rgba(255,255,255,.7), 0 6px 20px rgba(0,0,0,.25); overflow: hidden; }
-.clash-bar i { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(.5); background: var(--sun); transition: transform .08s linear; }
-.clash-bar::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: rgba(255,255,255,.9); }
 .hint { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); max-width: min(620px, 70vw); padding: 10px 18px; border-radius: 99px; text-align: center; font-size: 14px; font-weight: 700; color: #fff; transition: opacity .3s, transform .3s; }
 .hint:empty { opacity: 0; transform: translateX(-50%) translateY(8px); }
 .hud-buttons { position: absolute; top: 18px; right: 22px; display: flex; gap: 8px; }
@@ -577,7 +588,11 @@ html.touch-ui .meter-sun { bottom: auto; top: max(16px, env(safe-area-inset-top)
     <div id="hint" class="hint glass"></div>
     <div id="clash" class="clash hidden" data-phase="prompt">
       <div class="clash-prompt glass">Their Supernova! <b>CLASH</b> <kbd class="cap">E</kbd></div>
-      <div class="clash-mash"><div class="clash-label">Mash <kbd class="cap wide">Click</kbd><kbd class="cap">J</kbd></div><div class="clash-bar"><i id="clashFill"></i></div></div>
+      <div class="clash-duel">
+        <div class="clash-ring"><i class="clash-target"></i><i id="clashRing" class="clash-closing"></i><kbd class="cap">J</kbd></div>
+        <div class="clash-label">Hit as the ring closes</div>
+        <div class="clash-pips" id="clashPips"><i></i><i></i><i></i></div>
+      </div>
     </div>
     <div class="hud-buttons">
       <button class="icon-btn glass" id="muteBtn" aria-label="Mute">♪</button>
@@ -61520,16 +61535,20 @@ var Character = class {
     const speedBoost = this.carrying ? 0.72 : 1;
     const moveFactor = (this.move ? this.move.def.moveFactor : 1) * (this.special ? this.special.def.moveFactor ?? 1 : 1);
     const wade = 1 - 0.4 * clamp2((this.depth || 0) / 0.6, 0, 1);
-    const speed = CHAR.runSpeed * this.stats.speed * speedBoost * moveFactor * wade * (this.taunt > 0 ? 0.4 : 1);
+    const icy = slippery && this.grounded;
+    const speed = CHAR.runSpeed * this.stats.speed * speedBoost * moveFactor * wade * (icy ? 1.3 : 1) * (this.taunt > 0 ? 0.4 : 1);
     if (intent.special && !this.carrying) this.useSpecial(intent);
     const blocked = this.special?.def.blocksMove;
     const v2 = this.rb.linvel();
     const tx = intent.mx * speed, tz = intent.mz * speed;
     let accel = this.grounded ? Math.hypot(tx, tz) > 0.1 ? CHAR.groundAccel : CHAR.groundDecel : CHAR.airAccel;
-    if (slippery && this.grounded) accel *= 0.12;
     const hs = Math.hypot(v2.x, v2.z), want = Math.hypot(tx, tz);
     let skid = false;
-    if (this.grounded && hs > 4.2 && !this.move) {
+    if (icy) {
+      const reversing = want > 0.1 && hs > 1 && (v2.x * tx + v2.z * tz) / (hs * want) < 0.2;
+      accel = want <= 0.1 ? 1.2 : reversing ? 6 : 18;
+      skid = hs > 3 && (want <= 0.1 || reversing);
+    } else if (this.grounded && hs > 4.2 && !this.move) {
       if (want > 0.1 && (v2.x * tx + v2.z * tz) / (hs * want) < -0.2) {
         accel = Math.min(accel, 28);
         skid = true;
@@ -63352,9 +63371,15 @@ var UI2 = class {
     }
     el.classList.remove("hidden");
     el.dataset.phase = s2.phase;
-    if (s2.phase === "mash") {
-      const sun = 0.5 + 0.5 * (s2.defTeam === 0 ? s2.p : -s2.p);
-      $2("clashFill").style.transform = `scaleX(${sun.toFixed(3)})`;
+    if (s2.phase === "ring") {
+      const r2 = $2("clashRing");
+      r2.style.opacity = s2.ring === null ? "0" : "1";
+      if (s2.ring !== null) r2.style.transform = `scale(${s2.ring.toFixed(3)})`;
+      [...$2("clashPips").children].forEach((p2, i2) => {
+        p2.className = s2.results[i2] || "";
+      });
+      if (s2.flash) el.dataset.flash = s2.flash;
+      else delete el.dataset.flash;
     }
   }
   rally(n2) {
@@ -65171,8 +65196,10 @@ var Chaos = class {
 var WINDOW = 1;
 var SLOW = 0.12;
 var COST = 50;
-var MASH = 1.8;
-var STEP = 0.075;
+var BEATS = 3;
+var RING = 0.85;
+var GAP = 0.4;
+var PERFECT = 0.07;
 var SHOVE = 1.5;
 var Clash = class {
   constructor(game) {
@@ -65226,7 +65253,7 @@ var Clash = class {
     const center = new Vector3(g2.netX() + defSide * 1.6, clamp2(ball.pos.y, 3.2, 4.6), clamp2(ball.pos.z, -3.5, 3.5));
     ball.hold(ball.pos.clone());
     ball.fire = 3;
-    for (const c2 of g2.characters) ball.cool.set(c2, g2.clock + MASH + 1);
+    for (const c2 of g2.characters) ball.cool.set(c2, g2.clock + 6);
     if (defender && !defender.carriedBy && defender.state !== "ragdoll") {
       const T2 = 0.32, gy = -g2.physics.world.gravity.y;
       const target = center.clone().add(new Vector3(defSide * 0.9, -0.8, 0));
@@ -65236,7 +65263,22 @@ var Clash = class {
       defender.move = null;
       defender.launch(v2, null);
     }
-    this.active = { ball, atkTeam: w2.atkTeam, defTeam: w2.defTeam, defSide, p: 0, end: g2.clock + MASH, center, from: ball.pos.clone(), t0: g2.clock };
+    const humanTeam = [w2.defTeam, w2.atkTeam].find((t2) => g2.teamOf(t2).some((c2) => c2.human)) ?? null;
+    this.active = {
+      ball,
+      atkTeam: w2.atkTeam,
+      defTeam: w2.defTeam,
+      defSide,
+      center,
+      from: ball.pos.clone(),
+      t0: g2.time,
+      humanTeam,
+      beat: 0,
+      beatStart: g2.time + 0.5,
+      wins: { [w2.defTeam]: 0, [w2.atkTeam]: 0 },
+      results: [],
+      flash: null
+    };
     g2.juice.slowmo(1, 0.01);
     g2.juice.hitstop(0.14);
     g2.juice.flash(0.7);
@@ -65247,9 +65289,20 @@ var Clash = class {
     g2.fx.stars(center.clone(), 2);
     g2.audio.boom();
     g2.venue.ooh(1);
-    const humans = g2.characters.some((c2) => c2.human);
-    g2.ui.banner("CLASH!!", "combo", humans ? "Mash HIT!" : "");
-    g2.ui.clash({ phase: "mash", p: 0, defTeam: w2.defTeam });
+    g2.ui.banner("CLASH!!", "combo", humanTeam !== null ? "Hit J as the rings close!" : "");
+    this.showUi();
+  }
+  // Grace (seconds) either side of a ring closing that still counts. Tighter against better AI.
+  get good() {
+    return 0.19 - 0.06 * this.game.ai.skill;
+  }
+  showUi() {
+    const g2 = this.game, a2 = this.active;
+    const now = g2.time;
+    const t2 = now - a2.beatStart;
+    const ring = t2 < 0 ? null : Math.max(0.55, 1 + 2.2 * (1 - t2 / RING));
+    const me = a2.humanTeam ?? a2.defTeam;
+    g2.ui.clash({ phase: "ring", ring, results: a2.results.map((r2) => r2 === me ? "win" : "lose"), flash: a2.flash && now < a2.flash.until ? a2.flash.kind : null });
   }
   // Each simulation step, with this step's intents.
   step(dt, intents) {
@@ -65276,38 +65329,60 @@ var Clash = class {
       g2.ui.clash(null);
       return;
     }
-    const aiRate = 5.5 + 4.5 * g2.ai.skill;
-    for (const team of [a2.defTeam, a2.atkTeam]) {
-      const dir = team === a2.defTeam ? 1 : -1;
-      const players = g2.teamOf(team);
-      const humans = players.filter((c2) => c2.human);
-      if (humans.length) {
-        for (const h2 of humans) if (intents.get(h2)?.hit) {
-          a2.p += dir * STEP;
-          g2.fx.sparkleTrail(ball.pos.clone(), team === 0 ? "#ffb07a" : "#8fe3e8");
-        }
-      } else if (Math.random() < aiRate * dt) a2.p += dir * STEP;
+    const now = g2.time, close = a2.beatStart + RING;
+    if (now >= a2.beatStart) {
+      if (a2.humanTeam !== null) {
+        const pressed = g2.teamOf(a2.humanTeam).some((h2) => h2.human && intents.get(h2)?.hit);
+        const off = now - close;
+        if (pressed) this.resolve(a2.humanTeam, Math.abs(off) <= PERFECT ? "perfect" : Math.abs(off) <= this.good ? "good" : "early");
+        else if (off > this.good) this.resolve(a2.humanTeam, "late");
+      } else if (now >= close) {
+        this.resolve(chance(0.5) ? a2.defTeam : a2.atkTeam, "good");
+      }
     }
-    a2.p = clamp2(a2.p, -1, 1);
-    const k2 = clamp2((g2.clock - a2.t0) / 0.15, 0, 1);
+    if (!this.active) return;
+    const lead = (a2.wins[a2.defTeam] - a2.wins[a2.atkTeam]) / 2;
+    const k2 = clamp2((now - a2.t0) / 0.15, 0, 1);
     const pos = a2.from.clone().lerp(a2.center, k2);
-    pos.x -= a2.defSide * a2.p * SHOVE;
-    pos.x += rand(-0.05, 0.05);
-    pos.y += rand(-0.05, 0.05);
+    pos.x -= a2.defSide * lead * SHOVE;
+    const shake = now >= a2.beatStart ? 0.03 + 0.07 * clamp2((now - a2.beatStart) / RING, 0, 1) : 0.03;
+    pos.x += rand(-shake, shake);
+    pos.y += rand(-shake, shake);
     ball.rb.setTranslation(pos, true);
     ball.rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
     ball.pos.copy(pos);
     ball.fire = 3;
-    g2.juice.shake(0.05);
-    if (Math.random() < 0.5) g2.fx.sparkleTrail(pos.clone(), "#ff8a3a");
-    g2.ui.clash({ phase: "mash", p: a2.p, defTeam: a2.defTeam });
-    if (Math.abs(a2.p) >= 1 || g2.clock >= a2.end) this.finish();
+    if (Math.random() < 0.4) g2.fx.sparkleTrail(pos.clone(), "#ff8a3a");
+    this.showUi();
   }
-  finish() {
+  // One ring is decided. kind is from the human team's side: perfect / good win it, early / late lose it.
+  resolve(team, kind) {
+    const g2 = this.game, a2 = this.active;
+    const won = kind === "perfect" || kind === "good";
+    const winner = won ? team : team === a2.defTeam ? a2.atkTeam : a2.defTeam;
+    a2.wins[winner]++;
+    a2.results.push(winner);
+    a2.flash = { kind: won ? kind : "miss", until: g2.time + 0.35 };
+    const at = a2.ball.pos.clone();
+    if (a2.humanTeam !== null) g2.ui.callout(kind === "perfect" ? "PERFECT!" : kind === "good" ? pick(["NICE!", "GOT IT!"]) : kind === "early" ? "TOO EARLY!" : "TOO LATE!", at, won ? kind === "perfect" ? "perfect" : "big" : "bad");
+    g2.juice.shake(kind === "perfect" ? 0.5 : 0.3);
+    g2.juice.punch(kind === "perfect" ? 0.45 : 0.25);
+    if (kind === "perfect") g2.juice.flash(0.35);
+    g2.fx.hitBurst(at, kind === "perfect" ? 1.6 : 1, true);
+    g2.audio.bonk(kind === "perfect" ? 1.3 : 0.9, "body");
+    const need = Math.ceil(BEATS / 2);
+    if (a2.wins[winner] >= need) {
+      this.finish(winner);
+      return;
+    }
+    a2.beat++;
+    a2.beatStart = g2.time + GAP;
+  }
+  finish(winner) {
     const g2 = this.game, m2 = g2.match, a2 = this.active;
     this.active = null;
     const ball = a2.ball;
-    const winner = a2.p >= 0 ? a2.defTeam : a2.atkTeam, loser = 1 - winner;
+    const loser = winner === a2.defTeam ? a2.atkTeam : a2.defTeam;
     ball.release();
     for (const c2 of g2.characters) ball.cool.set(c2, g2.clock + 0.35);
     const toucher = g2.teamOf(winner).sort((x2, y2) => x2.center.distanceTo(ball.pos) - y2.center.distanceTo(ball.pos))[0] || null;

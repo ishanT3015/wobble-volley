@@ -110,9 +110,12 @@ export class UI {
     if (!s) { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
     el.dataset.phase = s.phase;
-    if (s.phase === 'mash') {
-      const sun = 0.5 + 0.5 * (s.defTeam === 0 ? s.p : -s.p);
-      $('clashFill').style.transform = `scaleX(${sun.toFixed(3)})`;
+    if (s.phase === 'ring') {
+      const r = $('clashRing');
+      r.style.opacity = s.ring === null ? '0' : '1';
+      if (s.ring !== null) r.style.transform = `scale(${s.ring.toFixed(3)})`;
+      [...$('clashPips').children].forEach((p, i) => { p.className = s.results[i] || ''; });
+      if (s.flash) el.dataset.flash = s.flash; else delete el.dataset.flash;
     }
   }
 
