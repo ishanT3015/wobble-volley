@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RAPIER } from '../core/physics.js';
 import { CHAR, GROUP, groups, COURT, MATCH } from '../core/config.js';
 import { islandR, ROAM_R } from '../world/shore.js';
-import { clamp, rand, pick, flatDist } from '../core/math.js';
+import { clamp, rand, pick, flatDist, chance } from '../core/math.js';
 import { predict } from './shots.js';
 
 const HELD_GROUPS = groups(GROUP.HELD, 0);
@@ -187,7 +187,7 @@ export class Coop {
         const rel = Math.hypot(a.vel.x - b.vel.x, a.vel.z - b.vel.z);
         const aSlam = (a.state === 'dive' || a.state === 'launched' || a.slamming) && rel > 5 && b.state !== 'ragdoll';
         const bSlam = (b.state === 'dive' || b.state === 'launched' || b.slamming) && rel > 5 && a.state !== 'ragdoll';
-        if (!aSlam && !bSlam) continue;
+        if (!aSlam && !bSlam) { this.runBump(a, b); continue; }
         const [slammer, target] = aSlam ? [a, b] : [b, a];
         const push = slammer.vel.clone().setY(0).multiplyScalar(0.7);
         push.y = 4;
@@ -197,6 +197,41 @@ export class Coop {
         g.audio.bonk(1.2, 'body');
         g.juice.shake(0.2);
       }
+    }
+  }
+
+  // Two plushies running into each other on the same side. A light knock makes both stumble; a hard one
+  // (head-on at speed) bowls the lighter one over while the heavier one barges through with a wobble.
+  runBump(a, b) {
+    const g = this.game;
+    if (a.side !== b.side || a.state !== 'normal' || b.state !== 'normal') return;
+    if (a.move || b.move || a.bumpCool > 0 || b.bumpCool > 0 || a.serveHold || b.serveHold) return;
+    const n = new THREE.Vector3(b.center.x - a.center.x, 0, b.center.z - a.center.z);
+    const d = n.length();
+    if (d > 1.2 || d < 1e-3) return;
+    n.divideScalar(d);
+    const closing = (a.vel.x - b.vel.x) * n.x + (a.vel.z - b.vel.z) * n.z;
+    if (closing < 4) return;
+    const ma = a.def.mass, mb = b.def.mass;
+    const mid = a.center.clone().lerp(b.center, 0.5).setY(1.6);
+    if (closing > 7.5) {
+      // Wipeout: the lighter one goes flying, the heavier one staggers.
+      const [heavy, light, dir] = ma >= mb ? [a, b, 1] : [b, a, -1];
+      const ratio = clamp(heavy.def.mass / light.def.mass, 1, 2);
+      light.knock(n.clone().multiplyScalar(dir * 3.5 * ratio).setY(3.5), 8, 0.7);
+      heavy.bumped(n.clone().multiplyScalar(-dir * 1.5), 0.45);
+      light.bumpCool = 1.2;
+      g.fx.stars(mid, 1);
+      g.ui.callout(light.team === heavy.team && ma !== mb ? pick(['BARGED!', 'OUTTA MY WAY!', 'STEAMROLLED!']) : pick(['BONK!', 'OOF!', 'CRASH!']), mid, 'bad');
+      g.audio.bonk(0.9, 'body');
+      g.juice.shake(0.15);
+    } else {
+      // Stumble: both bounce off, the lighter one further.
+      const k = closing * 0.45;
+      a.bumped(n.clone().multiplyScalar(-k * mb / (ma + mb) * 2), 0.35);
+      b.bumped(n.clone().multiplyScalar(k * ma / (ma + mb) * 2), 0.35);
+      g.fx.puff(mid.clone().setY(0.3), 5, 0.6);
+      if (chance(0.5)) g.ui.callout(pick(['BOOP!', 'SCUSE ME!', 'OOPS!']), mid, 'soft');
     }
   }
 

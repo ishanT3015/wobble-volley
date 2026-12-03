@@ -78,6 +78,7 @@ export class Character {
     this.jumpCut = false;
     this.ragdoll = false;
     this.ragTime = 0;
+    this.stagger = 0; this.bumpCool = 0; this.slipCool = 0;
     this.getup = 0;
     this.getupTime = 0.5;
     this.diveTime = 0;
@@ -147,6 +148,9 @@ export class Character {
     this.moveCooldown = Math.max(0, this.moveCooldown - dt);
     this.taunt = Math.max(0, this.taunt - dt);
     this.stun = Math.max(0, this.stun - dt);
+    this.stagger = Math.max(0, (this.stagger || 0) - dt);
+    this.bumpCool = Math.max(0, (this.bumpCool || 0) - dt);
+    this.slipCool = Math.max(0, (this.slipCool || 0) - dt);
     this.heldGrace = Math.max(0, this.heldGrace - dt);
     this.launched = Math.max(0, this.launched - dt);
     if (this.moodTime > 0) { this.moodTime -= dt; if (this.moodTime <= 0) this.mood = null; }
@@ -189,6 +193,7 @@ export class Character {
     const x = this.center.x, z = this.center.z;
     const r = islandR(x, z);
     this.splashT = Math.max(0, (this.splashT || 0) - dt);
+    this.islandR = r;
     if (r < 0.86 || this.state === 'held') { this.depth = 0; this.wet = false; return; }
     const g = this.game;
     const ground = islandGround(x, z), surf = waterSurface(x, z);
@@ -230,6 +235,18 @@ export class Character {
     const tx = intent.mx * speed, tz = intent.mz * speed;
     let accel = this.grounded ? (Math.hypot(tx, tz) > 0.1 ? CHAR.groundAccel : CHAR.groundDecel) : CHAR.airAccel;
     if (slippery && this.grounded) accel *= 0.12;
+    // Momentum: at full tilt, reversing skids and stopping slides a little (walking pace stays tight).
+    const hs = Math.hypot(v.x, v.z), want = Math.hypot(tx, tz);
+    let skid = false;
+    if (this.grounded && hs > 4.2 && !this.move) {
+      if (want > 0.1 && (v.x * tx + v.z * tz) / (hs * want) < -0.2) { accel = Math.min(accel, 28); skid = true; }
+      else if (want <= 0.1) { accel = Math.min(accel, 24); skid = true; }
+    }
+    // Wet sand by the water is slick, and the surf itself is properly slippery.
+    if (this.grounded && !slippery) accel *= this.depth > 0.03 ? 0.4 : (this.islandR || 0) > 0.9 ? 0.65 : 1;
+    // Knocked off balance by a bump: legs barely respond for a moment.
+    if (this.stagger > 0) accel *= 0.25;
+    if (skid) this.skidFx(dt, hs);
     let dx = tx - v.x, dz = tz - v.z;
     const dl = Math.hypot(dx, dz), maxd = accel * dt;
     if (dl > maxd) { dx *= maxd / dl; dz *= maxd / dl; }
@@ -269,6 +286,33 @@ export class Character {
     this.updateCharge(dt, intent);
     if (intent.hit && !this.carrying && !this.charging) this.pressHit(intent);
     if (intent.taunt && this.grounded) { this.taunt = 1.8; g.audio.squeak(1.2); }
+  }
+
+  // Sand (or spray) kicking up from a skid; in the surf a hard skid can end in a faceplant.
+  skidFx(dt, hs) {
+    const g = this.game;
+    this.skidT = (this.skidT || 0) - dt;
+    if (this.skidT > 0) return;
+    this.skidT = 0.07;
+    if (this.wet) g.fx.wade(_v.set(this.center.x, this.feetY + 0.1, this.center.z), 3, 1.1);
+    else g.fx.puff(this.feetPos(), 2, 0.35);
+    this.rig.impulse('land', 0.25);
+    if (this.wet && hs > 5 && this.slipCool <= 0 && chance(0.3)) {
+      this.slipCool = 4;
+      const f = new THREE.Vector3(this.vel.x, 0, this.vel.z).normalize().multiplyScalar(4);
+      this.knock(f.setY(2.5), 9, 0.6);
+      g.fx.splash(this.feetPos());
+      g.ui.callout(['SPLOOSH!', 'WIPEOUT!', 'SLIPPY!'][Math.floor(Math.random() * 3)], this.center, 'bad');
+    }
+  }
+
+  // A running bump knocked us off balance: a shove, a wobble, and the legs go soft for a moment.
+  bumped(push, t = 0.4) {
+    const v = this.rb.linvel();
+    this.rb.setLinvel({ x: v.x + push.x, y: v.y + (push.y || 0), z: v.z + push.z }, true);
+    this.stagger = Math.max(this.stagger, t);
+    this.bumpCool = 0.7;
+    this.rig.impulse('bonk', 0.9);
   }
 
   // In the air, J either strikes right away (ball in reach) or starts winding up a power spike.

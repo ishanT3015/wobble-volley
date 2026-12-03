@@ -61343,6 +61343,9 @@ var Character = class {
     this.jumpCut = false;
     this.ragdoll = false;
     this.ragTime = 0;
+    this.stagger = 0;
+    this.bumpCool = 0;
+    this.slipCool = 0;
     this.getup = 0;
     this.getupTime = 0.5;
     this.diveTime = 0;
@@ -61417,6 +61420,9 @@ var Character = class {
     this.moveCooldown = Math.max(0, this.moveCooldown - dt);
     this.taunt = Math.max(0, this.taunt - dt);
     this.stun = Math.max(0, this.stun - dt);
+    this.stagger = Math.max(0, (this.stagger || 0) - dt);
+    this.bumpCool = Math.max(0, (this.bumpCool || 0) - dt);
+    this.slipCool = Math.max(0, (this.slipCool || 0) - dt);
     this.heldGrace = Math.max(0, this.heldGrace - dt);
     this.launched = Math.max(0, this.launched - dt);
     if (this.moodTime > 0) {
@@ -61473,6 +61479,7 @@ var Character = class {
     const x2 = this.center.x, z2 = this.center.z;
     const r2 = islandR(x2, z2);
     this.splashT = Math.max(0, (this.splashT || 0) - dt);
+    this.islandR = r2;
     if (r2 < 0.86 || this.state === "held") {
       this.depth = 0;
       this.wet = false;
@@ -61520,6 +61527,20 @@ var Character = class {
     const tx = intent.mx * speed, tz = intent.mz * speed;
     let accel = this.grounded ? Math.hypot(tx, tz) > 0.1 ? CHAR.groundAccel : CHAR.groundDecel : CHAR.airAccel;
     if (slippery && this.grounded) accel *= 0.12;
+    const hs = Math.hypot(v2.x, v2.z), want = Math.hypot(tx, tz);
+    let skid = false;
+    if (this.grounded && hs > 4.2 && !this.move) {
+      if (want > 0.1 && (v2.x * tx + v2.z * tz) / (hs * want) < -0.2) {
+        accel = Math.min(accel, 28);
+        skid = true;
+      } else if (want <= 0.1) {
+        accel = Math.min(accel, 24);
+        skid = true;
+      }
+    }
+    if (this.grounded && !slippery) accel *= this.depth > 0.03 ? 0.4 : (this.islandR || 0) > 0.9 ? 0.65 : 1;
+    if (this.stagger > 0) accel *= 0.25;
+    if (skid) this.skidFx(dt, hs);
     let dx = tx - v2.x, dz = tz - v2.z;
     const dl = Math.hypot(dx, dz), maxd = accel * dt;
     if (dl > maxd) {
@@ -61568,6 +61589,31 @@ var Character = class {
       this.taunt = 1.8;
       g2.audio.squeak(1.2);
     }
+  }
+  // Sand (or spray) kicking up from a skid; in the surf a hard skid can end in a faceplant.
+  skidFx(dt, hs) {
+    const g2 = this.game;
+    this.skidT = (this.skidT || 0) - dt;
+    if (this.skidT > 0) return;
+    this.skidT = 0.07;
+    if (this.wet) g2.fx.wade(_v5.set(this.center.x, this.feetY + 0.1, this.center.z), 3, 1.1);
+    else g2.fx.puff(this.feetPos(), 2, 0.35);
+    this.rig.impulse("land", 0.25);
+    if (this.wet && hs > 5 && this.slipCool <= 0 && chance(0.3)) {
+      this.slipCool = 4;
+      const f2 = new Vector3(this.vel.x, 0, this.vel.z).normalize().multiplyScalar(4);
+      this.knock(f2.setY(2.5), 9, 0.6);
+      g2.fx.splash(this.feetPos());
+      g2.ui.callout(["SPLOOSH!", "WIPEOUT!", "SLIPPY!"][Math.floor(Math.random() * 3)], this.center, "bad");
+    }
+  }
+  // A running bump knocked us off balance: a shove, a wobble, and the legs go soft for a moment.
+  bumped(push, t2 = 0.4) {
+    const v2 = this.rb.linvel();
+    this.rb.setLinvel({ x: v2.x + push.x, y: v2.y + (push.y || 0), z: v2.z + push.z }, true);
+    this.stagger = Math.max(this.stagger, t2);
+    this.bumpCool = 0.7;
+    this.rig.impulse("bonk", 0.9);
   }
   // In the air, J either strikes right away (ball in reach) or starts winding up a power spike.
   pressHit(intent) {
@@ -64662,7 +64708,10 @@ var Coop = class {
         const rel = Math.hypot(a2.vel.x - b2.vel.x, a2.vel.z - b2.vel.z);
         const aSlam = (a2.state === "dive" || a2.state === "launched" || a2.slamming) && rel > 5 && b2.state !== "ragdoll";
         const bSlam = (b2.state === "dive" || b2.state === "launched" || b2.slamming) && rel > 5 && a2.state !== "ragdoll";
-        if (!aSlam && !bSlam) continue;
+        if (!aSlam && !bSlam) {
+          this.runBump(a2, b2);
+          continue;
+        }
         const [slammer, target] = aSlam ? [a2, b2] : [b2, a2];
         const push = slammer.vel.clone().setY(0).multiplyScalar(0.7);
         push.y = 4;
@@ -64672,6 +64721,38 @@ var Coop = class {
         g2.audio.bonk(1.2, "body");
         g2.juice.shake(0.2);
       }
+    }
+  }
+  // Two plushies running into each other on the same side. A light knock makes both stumble; a hard one
+  // (head-on at speed) bowls the lighter one over while the heavier one barges through with a wobble.
+  runBump(a2, b2) {
+    const g2 = this.game;
+    if (a2.side !== b2.side || a2.state !== "normal" || b2.state !== "normal") return;
+    if (a2.move || b2.move || a2.bumpCool > 0 || b2.bumpCool > 0 || a2.serveHold || b2.serveHold) return;
+    const n2 = new Vector3(b2.center.x - a2.center.x, 0, b2.center.z - a2.center.z);
+    const d2 = n2.length();
+    if (d2 > 1.2 || d2 < 1e-3) return;
+    n2.divideScalar(d2);
+    const closing = (a2.vel.x - b2.vel.x) * n2.x + (a2.vel.z - b2.vel.z) * n2.z;
+    if (closing < 4) return;
+    const ma = a2.def.mass, mb = b2.def.mass;
+    const mid = a2.center.clone().lerp(b2.center, 0.5).setY(1.6);
+    if (closing > 7.5) {
+      const [heavy, light, dir] = ma >= mb ? [a2, b2, 1] : [b2, a2, -1];
+      const ratio = clamp2(heavy.def.mass / light.def.mass, 1, 2);
+      light.knock(n2.clone().multiplyScalar(dir * 3.5 * ratio).setY(3.5), 8, 0.7);
+      heavy.bumped(n2.clone().multiplyScalar(-dir * 1.5), 0.45);
+      light.bumpCool = 1.2;
+      g2.fx.stars(mid, 1);
+      g2.ui.callout(light.team === heavy.team && ma !== mb ? pick(["BARGED!", "OUTTA MY WAY!", "STEAMROLLED!"]) : pick(["BONK!", "OOF!", "CRASH!"]), mid, "bad");
+      g2.audio.bonk(0.9, "body");
+      g2.juice.shake(0.15);
+    } else {
+      const k2 = closing * 0.45;
+      a2.bumped(n2.clone().multiplyScalar(-k2 * mb / (ma + mb) * 2), 0.35);
+      b2.bumped(n2.clone().multiplyScalar(k2 * ma / (ma + mb) * 2), 0.35);
+      g2.fx.puff(mid.clone().setY(0.3), 5, 0.6);
+      if (chance(0.5)) g2.ui.callout(pick(["BOOP!", "SCUSE ME!", "OOPS!"]), mid, "soft");
     }
   }
   headBonk(a2, b2) {
